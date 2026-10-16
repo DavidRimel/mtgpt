@@ -87,7 +87,15 @@ it recovers from disruption (`disruption`).
    `treasure_extra` (Xorn: +N per creation) and `token_double` (Anointed
    Procession) shape the army. With a death or sacrifice payoff out, the pilot
    sacrifices every Treasure after combat when that wins. The condition
-   `{"treasures": N}` counts Treasures held. In a `battlefield` condition, a
+   `{"treasures": N}` counts Treasures held. `extra_combat` (a mana cost)
+   buys another combat after this one, untapping your creatures; a creature
+   offers it only while attacking (Hellkite Charger). The pilot buys it when a
+   trial says it wins or out-damages the Treasures it spends, and Vihaan
+   re-animates every Treasure for it, so Pitiless Plunderer loops play out (at
+   most 10 extra combats a turn). `treasure_mana: 2` makes Treasures tap for two
+   (Goldspan Dragon). Haste is read from the card's keywords and survives an
+   override; a team double-strike spell (Akroma's Will) is held as protection
+   unless casting it wins the round. In a `battlefield` condition, a
    list of alternatives keeps only the cards the deck has (so a swap may cut
    one); a bare card name, or a list with none in the deck, is an error. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed

@@ -236,3 +236,93 @@ def test_brass_bounty_makes_a_treasure_per_land():
     s = game(BOUNTY, hand=["Brass's Bounty"], lands_in_play=7)
     s = apply(s, {"cast": "Brass's Bounty"})
     assert s.treasures == 7
+
+
+# --- Haste, extra combats, double strike, two-mana Treasures ------------------------
+
+DRAGON = card("Haste Dragon", "Creature — Dragon", "Flying, haste", mana_cost="{1}", power=4.0,
+              identity="R", keywords=("Flying", "Haste"))
+ASSAULT = card("Aggravated Assault", "Enchantment", "{3}{R}{R}: Untap all creatures you control. "
+               "After this main phase, there is an additional combat phase followed by an "
+               "additional main phase. Activate only as a sorcery.", mana_cost="{2}{R}", identity="R")
+DOUBLE = card("Akroma's Will", "Instant", "Choose one. If you control a commander as you cast this "
+              "spell, you may choose both instead.\n• Creatures you control gain flying, vigilance, "
+              "and double strike until end of turn.\n• Creatures you control gain lifelink, "
+              "indestructible, and protection from each color until end of turn.",
+              mana_cost="{3}{W}", identity="W")
+GOLDSPAN = card("Goldspan Dragon", "Creature — Dragon", "", mana_cost="{3}{R}{R}", power=4.0,
+                identity="R")
+EXTRA = {"Aggravated Assault": {"extra_combat": "{3}{R}{R}"}}
+
+
+def test_a_haste_keyword_creature_attacks_the_turn_it_enters():
+    s = game(DRAGON, hand=["Haste Dragon"], lands_in_play=1)
+    s = apply(s, {"cast": "Haste Dragon"})
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 4
+
+
+def test_haste_survives_an_engine_override():
+    s = game(DRAGON, engine={"Haste Dragon": {"on": "attack", "treasure": 1}},
+             hand=["Haste Dragon"], lands_in_play=1)
+    s = apply(s, {"cast": "Haste Dragon"})
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 4
+
+
+def test_unspent_land_mana_buys_an_extra_combat():
+    s = game(ASSAULT, engine=EXTRA, on_board=["Aggravated Assault"], lands_in_play=5)
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 * 2  # Vihaan swings twice
+
+
+def test_an_extra_combat_reanimates_every_treasure_held():
+    engine = {**ANIMATE, **EXTRA, "Death Payoff": {"on": "creature_dies", "treasure": 1}}
+    s = at_main_start(game(ASSAULT, PAYOFF, engine=engine,
+                           on_board=["Aggravated Assault", "Death Payoff"]), 5)
+    s = apply(s, PASS)
+    # Combat 1: 2 + 15. Five animated Treasures pay for Assault, die, and are
+    # replaced; combat 2 animates the five replacements: 2 + 15 again, and so on.
+    assert s.opponent_life_lost >= 2 * (2 + 15)
+
+
+def test_treasures_are_not_spent_on_an_extra_combat_worth_less_than_them():
+    s = at_main_start(game(ASSAULT, engine={**ANIMATE, **EXTRA},
+                           on_board=["Aggravated Assault"]), 5)
+    s = apply(s, PASS)
+    # Spending five 3/3s for one more swing of Vihaan alone loses damage.
+    assert s.treasures == 5
+    assert s.opponent_life_lost == 2 + 15
+
+
+def test_double_strike_is_cast_when_it_wins_and_doubles_combat():
+    s = at_main_start(game(DOUBLE, engine=ANIMATE, hand=["Akroma's Will"], lands_in_play=4,
+                           win={"opponent_life_lost": 120}), 6)
+    s.opponent_life_lost = 90
+    from mtgpt.goldfish.policy import choose
+    assert choose(s) == {"cast": "Akroma's Will"}
+    s = apply(s, {"cast": "Akroma's Will"})
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 90 + 2 * (2 + 18)
+
+
+def test_double_strike_is_held_when_it_does_not_win():
+    s = at_main_start(game(DOUBLE, engine=ANIMATE, hand=["Akroma's Will"], lands_in_play=4,
+                           win={"opponent_life_lost": 120}), 1)
+    from mtgpt.goldfish.policy import choose
+    assert choose(s) == PASS
+
+
+def test_treasures_tap_for_two_with_treasure_mana():
+    s = game(GOLDSPAN, ROCK, engine={"Goldspan Dragon": {"treasure_mana": 2}},
+             on_board=["Goldspan Dragon"], hand=["Two Rock"])
+    s.treasures = 1
+    s = apply(s, {"cast": "Two Rock"})
+    assert s.treasures == 0
+    assert "Two Rock" in [p.name for p in s.battlefield]
+
+
+def test_extra_state_survives_a_save_and_load():
+    s = game(engine=ANIMATE)
+    s.double_strike = True
+    assert from_dict(to_dict(s)).double_strike

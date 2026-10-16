@@ -45,6 +45,9 @@ _RITUAL_ADD = re.compile(r"^Add (?P<clause>[^.]*)", re.IGNORECASE)
 #: Reminder text: "(It's an artifact with "{T}, Sacrifice this token: Add...")"
 #: is not an ability of the card, and its colon must not read as a cost.
 _REMINDER = re.compile(r"\s*\([^()]*\)")
+_TEAM_DOUBLE_STRIKE = re.compile(
+    r"creatures you control (?:get [^.]*?and )?gain [^.]*double strike until end of turn",
+    re.IGNORECASE)
 _SYMBOLS = re.compile(r"\{([WUBRGC])\}")
 _N_MANA = re.compile(r"\b(one|two|three|four|five)\s+mana\b", re.IGNORECASE)
 _TREASURE = re.compile(
@@ -156,6 +159,10 @@ class SimEffect:
     landfall_treasure: int = 0
     #: Creates a Treasure for each land you control (Brass's Bounty).
     treasure_per_land: bool = False
+    #: A creature that can attack the turn it enters.
+    haste: bool = False
+    #: Creatures you control gain double strike this turn (Akroma's Will).
+    double_strike: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
     mana_per_color: bool = False
     cascade: int = 0
@@ -225,7 +232,7 @@ class SimEffect:
             or self.grants_cascade_min or self.approach or self.dig_permanents or self.dig_look
             or self.free_spell_per_turn or self.emergent or self.sac_tutor_top
             or self.opp_draw_cards or self.opp_draw_treasure or self.stax or self.imprint
-            or self.thoracle or self.exile_library
+            or self.thoracle or self.exile_library or self.double_strike
         )
 
 
@@ -353,6 +360,8 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         put_back=_count(m.group(1)) if (m := _PUT_BACK.search(text)) else 0,
         enters_tapped=bool(_SELF_ENTERS_TAPPED.search(text)),
         fetch_types=_fetch_types(text) if fetch_bf or fetch_hand else "",
+        haste=is_creature and "Haste" in card.keywords,
+        double_strike=is_spell and bool(_TEAM_DOUBLE_STRIKE.search(text)),
         **extra,
     )
 

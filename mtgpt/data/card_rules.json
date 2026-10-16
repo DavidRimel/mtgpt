@@ -6,10 +6,26 @@
       "note": "uncounterable instant removal (MV 3 or less); held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Academy Manufactor": {
+      "status": "override",
+      "note": "Treasure count unchanged; extra Clue/Food tokens unmodeled (sim gap)",
+      "reviewed": "2026-10-16",
+      "rule": {}
+    },
     "Agadeem's Awakening // Agadeem, the Undercrypt": {
       "status": "parsed",
       "note": "MDFC: mass reanimation or B land; recursion not modeled",
       "reviewed": "2026-10-01"
+    },
+    "Aggravated Assault": {
+      "status": "parsed",
+      "note": "extra combats unmodeled (sim gap); Vihaan+Plunderer combo in goal",
+      "reviewed": "2026-10-16"
+    },
+    "Akroma's Will": {
+      "status": "parsed",
+      "note": "held protection, wipe-proof; double-strike mode unmodeled",
+      "reviewed": "2026-10-16"
     },
     "All Is Dust": {
       "status": "parsed",
@@ -25,6 +41,14 @@
       "status": "parsed",
       "note": "removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Anointed Procession": {
+      "status": "override",
+      "note": "doubles Treasure creation",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "token_double": true
+      }
     },
     "Apex Devastator": {
       "status": "parsed",
@@ -85,10 +109,25 @@
       "note": "tutor any",
       "reviewed": "2026-10-01"
     },
+    "Big Score": {
+      "status": "parsed",
+      "note": "draw 2 + 2 Treasures; discard cost unmodeled",
+      "reviewed": "2026-10-16"
+    },
     "Birds of Paradise": {
       "status": "parsed",
       "note": "dork, any color",
       "reviewed": "2026-10-01"
+    },
+    "Black Market Connections": {
+      "status": "override",
+      "note": "each turn: Treasure + a card (life cost unmodeled)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1,
+        "draw": 1
+      }
     },
     "Black Sun's Zenith": {
       "status": "parsed",
@@ -100,6 +139,11 @@
       "note": "draw when a deathtouch creature connects; combat by tokens not modeled",
       "reviewed": "2026-10-02"
     },
+    "Blasphemous Act": {
+      "status": "parsed",
+      "note": "held sweeper",
+      "reviewed": "2026-10-16"
+    },
     "Blood Artist": {
       "status": "override",
       "note": "drain 1 on any creature death",
@@ -108,6 +152,11 @@
         "on": "creature_dies",
         "drain": 1
       }
+    },
+    "Blood Money": {
+      "status": "parsed",
+      "note": "held sweeper",
+      "reviewed": "2026-10-16"
     },
     "Bloom Tender": {
       "status": "parsed",
@@ -124,6 +173,11 @@
       "note": "protection that survives a wipe (indestructible mode)",
       "reviewed": "2026-10-01"
     },
+    "Brass's Bounty": {
+      "status": "parsed",
+      "note": "Treasure per land",
+      "reviewed": "2026-10-16"
+    },
     "Bridgeworks Battle // Tanglespan Bridgeworks": {
       "status": "parsed",
       "note": "MDFC: fight removal or G land",
@@ -133,6 +187,15 @@
       "status": "parsed",
       "note": "artifact/enchantment removal held",
       "reviewed": "2026-10-01"
+    },
+    "Captain Lannery Storm": {
+      "status": "override",
+      "note": "Treasure on attack; +1/+0 per Treasure sac unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
     },
     "Carnifex Demon": {
       "status": "override",
@@ -151,6 +214,11 @@
       "status": "parsed",
       "note": "dork, any color (3 uses from its own counters); ETB counters start -1/-1 loops",
       "reviewed": "2026-10-01"
+    },
+    "Chaos Warp": {
+      "status": "ignored",
+      "note": "removal; affects opponents only (not counted as held)",
+      "reviewed": "2026-10-16"
     },
     "Chatterfang, Squirrel General": {
       "status": "override",
@@ -224,6 +292,24 @@
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Crime Novelist": {
+      "status": "override",
+      "note": "adds R per artifact sac; estimated as one R per turn",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "mana": 1,
+        "mana_colors": "R"
+      }
+    },
+    "Cruel Celebrant": {
+      "status": "override",
+      "note": "drain 1 per creature death",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "creature_dies",
+        "drain": 1
+      }
+    },
     "Cruel Ultimatum": {
       "status": "parsed",
       "note": "draw three and return a creature from graveyard modeled; the opponent's sacrifice/discard/life loss has no goldfish effect",
@@ -253,6 +339,11 @@
       "status": "ignored",
       "note": "tap + blight 1: surveil 1 each turn (a Hapatra snake each turn); snakes and surveil not modeled",
       "reviewed": "2026-10-02"
+    },
+    "Deadly Dispute": {
+      "status": "parsed",
+      "note": "draw 2 + Treasure; sac cost unmodeled",
+      "reviewed": "2026-10-16"
     },
     "Deadly Rollick": {
       "status": "parsed",
@@ -287,6 +378,16 @@
       "status": "parsed",
       "note": "tutor: any card",
       "reviewed": "2026-10-01"
+    },
+    "Descent into Avernus": {
+      "status": "override",
+      "note": "escalating X Treasures and X damage each; estimated X=3; self-damage unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 3,
+        "drain": 3
+      }
     },
     "Devoted Druid": {
       "status": "parsed",
@@ -437,10 +538,24 @@
       "note": "poison via deathtouch combat; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Generous Gift": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-10-16"
+    },
     "Generous Patron": {
       "status": "ignored",
       "note": "draws when you put counters on opponents' creatures",
       "reviewed": "2026-10-01"
+    },
+    "Generous Plunderer": {
+      "status": "override",
+      "note": "upkeep Treasure (opponent also gets one); attack damage by their artifacts unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
     },
     "Genesis Ultimatum": {
       "status": "parsed",
@@ -452,6 +567,15 @@
       "note": "sac permanents to draw; not modeled",
       "reviewed": "2026-10-01"
     },
+    "Goldspan Dragon": {
+      "status": "override",
+      "note": "Treasure on attack; Treasures tapping for 2 and its haste unmodeled (sim gap)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
+    },
     "Golgari Charm": {
       "status": "parsed",
       "note": "-1/-1 sweep / enchantment removal; held",
@@ -461,6 +585,11 @@
       "status": "parsed",
       "note": "mana rock, B/G (filter)",
       "reviewed": "2026-10-01"
+    },
+    "Great Train Heist": {
+      "status": "parsed",
+      "note": "combat trick; extra combat/pump unmodeled (sim gap)",
+      "reviewed": "2026-10-16"
     },
     "Green Sun's Zenith": {
       "status": "parsed",
@@ -500,6 +629,11 @@
       "note": "graveyard hate; held per parser",
       "reviewed": "2026-10-01"
     },
+    "Hellkite Charger": {
+      "status": "parsed",
+      "note": "5/5 flyer body; extra combat for 7 and haste unmodeled (combo in goal)",
+      "reviewed": "2026-10-16"
+    },
     "Heroic Intervention": {
       "status": "parsed",
       "note": "protection that survives a wipe",
@@ -518,6 +652,15 @@
       "status": "parsed",
       "note": "moves a dying creature's counters to your creature: loops with Hapatra/Nest of Scarabs/Flourishing Defenses; win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Idol of Oblivion": {
+      "status": "override",
+      "note": "draw on a turn you made a token; estimated 1 per turn",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
     },
     "Ignoble Hierarch": {
       "status": "parsed",
@@ -554,6 +697,15 @@
       "note": "combo piece (Scurry Oak; Devoted Druid); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
     },
+    "Jan Jansen, Chaos Crafter": {
+      "status": "override",
+      "note": "tap: sac an artifact creature for 2 Treasures; estimated net +1 Treasure per turn",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
+    },
     "Jegantha, the Wellspring": {
       "status": "parsed",
       "note": "taps for WUBRG, which can't pay generic costs; companion clause irrelevant",
@@ -563,6 +715,15 @@
       "status": "parsed",
       "note": "alt cost WUBRG for every spell while on the battlefield",
       "reviewed": "2026-10-01"
+    },
+    "Kellogg, Dangerous Mind": {
+      "status": "override",
+      "note": "Treasure on attack; steal ability unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
     },
     "Khalni Ambush // Khalni Territory": {
       "status": "parsed",
@@ -584,6 +745,15 @@
       "note": "dork, G",
       "reviewed": "2026-10-01"
     },
+    "Lotho, Corrupt Shirriff": {
+      "status": "override",
+      "note": "Treasure on any player's 2nd spell; estimated 1 per round",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
+    },
     "Lotus Cobra": {
       "status": "parsed",
       "note": "landfall: one mana of any color",
@@ -593,6 +763,24 @@
       "status": "parsed",
       "note": "one mana of any color once (sacrificed)",
       "reviewed": "2026-10-01"
+    },
+    "Magda, Brazen Outlaw": {
+      "status": "override",
+      "note": "Treasure when a Dwarf taps: Magda and Vihaan attacking; 5-Treasure tutor unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 2
+      }
+    },
+    "Mahadi, Emporium Master": {
+      "status": "override",
+      "note": "end-step Treasure per creature death; modeled as on death (approx)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "creature_dies",
+        "treasure": 1
+      }
     },
     "Malakir Rebirth // Malakir Mire": {
       "status": "parsed",
@@ -609,15 +797,83 @@
       "note": "taps for {C}{C}{C} once; doesn't untap (paying 4 to untap is not modeled)",
       "reviewed": "2026-10-01"
     },
+    "Mari, the Killing Quill": {
+      "status": "override",
+      "note": "draw+2 Treasures need hit counters from opponents' creatures dying: none in a goldfish; deathtouch irrelevant",
+      "reviewed": "2026-10-16",
+      "rule": {}
+    },
+    "Marionette Apprentice": {
+      "status": "override",
+      "note": "each opponent loses 1 per artifact/creature to graveyard",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "treasure_sacrificed",
+        "drain": 1
+      }
+    },
+    "Marionette Master": {
+      "status": "override",
+      "note": "fabricate as counters (4 power): target opponent loses 4 per artifact to graveyard",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "treasure_sacrificed",
+        "damage": 4
+      }
+    },
     "Massacre Girl, Known Killer": {
       "status": "ignored",
       "note": "wither + draw on opponents' creature deaths",
       "reviewed": "2026-10-01"
     },
+    "Mayhem Devil": {
+      "status": "override",
+      "note": "1 damage per permanent sacrificed; Treasure sacs are the bulk",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "treasure_sacrificed",
+        "damage": 1
+      }
+    },
     "Mental Misstep": {
       "status": "parsed",
       "note": "counters only mana value 1; held as a counterspell (a weak answer to a win attempt)",
       "reviewed": "2026-10-01"
+    },
+    "Mirkwood Bats": {
+      "status": "override",
+      "note": "drain 1 per token sacrificed; token creation half unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "treasure_sacrificed",
+        "drain": 1
+      }
+    },
+    "Mondrak, Glory Dominus": {
+      "status": "override",
+      "note": "doubles token creation (Treasures); indestructible ability unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "token_double": true
+      }
+    },
+    "Monologue Tax": {
+      "status": "override",
+      "note": "Treasure per opponent's 2nd spell; estimated 1 per round",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
+    },
+    "Morbid Opportunist": {
+      "status": "override",
+      "note": "once-per-turn draw on deaths; estimated 1 per turn",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
     },
     "Mox Diamond": {
       "status": "parsed",
@@ -633,6 +889,15 @@
       "status": "parsed",
       "note": "tutor: instant or sorcery, to the top",
       "reviewed": "2026-10-01"
+    },
+    "Nadier's Nightblade": {
+      "status": "override",
+      "note": "each opponent loses 1 per token leaving (Treasure sacs)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "treasure_sacrificed",
+        "drain": 1
+      }
     },
     "Nature's Lore": {
       "status": "parsed",
@@ -653,6 +918,15 @@
       "status": "parsed",
       "note": "-1/-1 combo payoff (drain 1 each opponent per counter placement); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Olivia, Opulent Outlaw": {
+      "status": "override",
+      "note": "Treasure when outlaws connect (animated Treasures are Assassins); pump ability unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
     },
     "Omniscience": {
       "status": "parsed",
@@ -679,6 +953,21 @@
       "note": "doubles tokens (snakes); token counts not modeled",
       "reviewed": "2026-10-02"
     },
+    "Patchwork Banner": {
+      "status": "override",
+      "note": "name Assassin: +1/+1 to animated Treasures (Construct Assassins); taps for any color",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "treasure_anthem": 1,
+        "mana": 1,
+        "mana_colors": "WUBRG"
+      }
+    },
+    "Path to Exile": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-10-16"
+    },
     "Persist": {
       "status": "parsed",
       "note": "reanimation; not modeled",
@@ -693,6 +982,15 @@
       "status": "parsed",
       "note": "one extra card each upkeep; life loss not tracked",
       "reviewed": "2026-10-01"
+    },
+    "Pitiless Plunderer": {
+      "status": "override",
+      "note": "Treasure per other creature death (animated Treasures included)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "creature_dies",
+        "treasure": 1
+      }
     },
     "Plumb the Forbidden": {
       "status": "parsed",
@@ -713,10 +1011,42 @@
       "note": "opponents sacrifice creatures; reanimation needs creatures in graveyards, which a goldfish rarely has",
       "reviewed": "2026-10-01"
     },
+    "Professional Face-Breaker": {
+      "status": "override",
+      "note": "Treasure on combat damage (unblocked goldfish: each attack); impulse-draw unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
+    },
     "Putrefy": {
       "status": "parsed",
       "note": "instant creature/artifact removal; held as an answer",
       "reviewed": "2026-10-01"
+    },
+    "Ragavan, Nimble Pilferer": {
+      "status": "override",
+      "note": "Treasure on combat damage; exile-cast and dash unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
+    },
+    "Reckless Fireweaver": {
+      "status": "override",
+      "note": "1 to each opponent per artifact entering (every Treasure)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "artifact_etb",
+        "drain": 1
+      }
+    },
+    "Revel in Riches": {
+      "status": "parsed",
+      "note": "alt win at 10 Treasures is a goal win condition; opponents' deaths unmodeled",
+      "reviewed": "2026-10-16"
     },
     "Revitalizing Repast // Old-Growth Grove": {
       "status": "parsed",
@@ -742,6 +1072,14 @@
       "status": "ignored",
       "note": "snake anthem + combat draw; no combat model for tokens",
       "reviewed": "2026-10-01"
+    },
+    "Shared Animosity": {
+      "status": "override",
+      "note": "each animated Treasure +1 per other attacking Treasure",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "shared_animosity": true
+      }
     },
     "Silence": {
       "status": "parsed",
@@ -837,6 +1175,21 @@
       "note": "exiles the library in a singleton deck without basics; cast only when the look-ahead wins (Oracle)",
       "reviewed": "2026-10-01"
     },
+    "Talisman of Conviction": {
+      "status": "parsed",
+      "note": "mana rock",
+      "reviewed": "2026-10-16"
+    },
+    "Talisman of Hierarchy": {
+      "status": "parsed",
+      "note": "mana rock",
+      "reviewed": "2026-10-16"
+    },
+    "Talisman of Indulgence": {
+      "status": "parsed",
+      "note": "mana rock",
+      "reviewed": "2026-10-16"
+    },
     "Talisman of Resilience": {
       "status": "parsed",
       "note": "mana rock, B/G/C",
@@ -846,6 +1199,19 @@
       "status": "parsed",
       "note": "protection that survives a wipe",
       "reviewed": "2026-10-01"
+    },
+    "Tempered Steel": {
+      "status": "override",
+      "note": "+2 to animated Treasures (artifact creatures)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "treasure_anthem": 2
+      }
+    },
+    "Terminate": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-10-16"
     },
     "Thassa's Oracle": {
       "status": "parsed",
@@ -859,6 +1225,15 @@
       "rule": {
         "on": "creature_dies",
         "drain": 1
+      }
+    },
+    "The Reaver Cleaver": {
+      "status": "override",
+      "note": "+1/+1; Treasures equal to combat damage, ~3 on Vihaan",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 3
       }
     },
     "The Serpent Society": {
@@ -899,6 +1274,11 @@
       "note": "combat draw; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Unexpected Windfall": {
+      "status": "parsed",
+      "note": "draw 2 + 2 Treasures; discard cost unmodeled",
+      "reviewed": "2026-10-16"
+    },
     "Unite the Coalition": {
       "status": "parsed",
       "note": "protection/removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -918,10 +1298,29 @@
         "drain": 1
       }
     },
+    "Vihaan, Goldwaker": {
+      "status": "override",
+      "note": "Treasures held at main start attack as 3/3s and die as creatures when spent after combat; other outlaws have haste",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "animate_treasures": 3,
+        "haste_outlaws": true
+      }
+    },
     "Void Winnower": {
       "status": "parsed",
       "note": "stax: opponents can't cast even-mana-value spells; counts as an answer to every win attempt while out (optimistic: odd-cost wins get through)",
       "reviewed": "2026-10-01"
+    },
+    "Warleader's Call": {
+      "status": "override",
+      "note": "+1/+1 to all creatures incl. animated Treasures; 1 to each opponent per creature entering",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "anthem": 1,
+        "on": "creature_etb",
+        "drain": 1
+      }
     },
     "Warren Soultrader": {
       "status": "parsed",
@@ -947,6 +1346,14 @@
       "status": "parsed",
       "note": "creature tutor to the top of library",
       "reviewed": "2026-10-01"
+    },
+    "Xorn": {
+      "status": "override",
+      "note": "+1 Treasure each time Treasures are created",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "treasure_extra": 1
+      }
     },
     "Yawgmoth, Thran Physician": {
       "status": "override",

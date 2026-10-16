@@ -55,6 +55,14 @@ def choose(state: GameState) -> dict:
             if "cast" in action and action["cast"] in win_names and _wins_if_cast(state, action):
                 return action
 
+    # Double strike for the team (Akroma's Will) is held as protection unless
+    # casting it wins this round.
+    if not state.looking_ahead:
+        for action in legal:
+            if "cast" in action and state.cards[_castable_index(state, action["cast"])].effect.double_strike \
+                    and _wins_if_cast(state, action):
+                return action
+
     options = []
     for action in legal:
         if "cast" not in action:

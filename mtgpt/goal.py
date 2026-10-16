@@ -54,7 +54,7 @@ _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disrup
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
-                    "animate_treasures", "treasure_anthem", "treasure_extra")
+                    "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -130,6 +130,12 @@ class EngineSpec:
     treasure_extra: int = 0
     #: Token creation makes twice as many (Anointed Procession).
     token_double: bool = False
+    #: Each Treasure makes this much mana when sacrificed (Goldspan Dragon: 2).
+    treasure_mana: int = 0
+    #: Mana cost of an extra combat after this one, untapping your creatures
+    #: (Aggravated Assault). A creature must be attacking to offer it
+    #: (Hellkite Charger).
+    extra_combat: str | None = None
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -364,6 +370,11 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             bools[key] = value
         if on is None and any(ints[k] for k in ("drain", "draw", "treasure", "tokens", "damage")):
             raise GoalError(f"{where}.on", "a trigger effect needs an `on` event")
+        extra_combat = spec.get("extra_combat")
+        if extra_combat is not None and not (isinstance(extra_combat, str)
+                                             and _MANA_COST.fullmatch(extra_combat)):
+            raise GoalError(f"{where}.extra_combat", "must be a mana cost in symbols, e.g. \"{3}{R}{R}\"",
+                            [extra_combat])
         alt_cost = spec.get("alt_cost")
         if alt_cost is not None and not (isinstance(alt_cost, str) and _MANA_COST.fullmatch(alt_cost)):
             raise GoalError(f"{where}.alt_cost", "must be a mana cost in symbols, e.g. \"{W}{U}{B}{R}{G}\"",
@@ -373,6 +384,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             raise GoalError(f"{where}.mana_colors", "`mana` needs the colors it makes, e.g. \"WUBRG\"")
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
+            extra_combat=extra_combat,
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools,
         )))

@@ -38,6 +38,8 @@ TRIGGER_CAP = 200
 #: as Nexus of Fate under Omniscience would never end. Past this many in one
 #: table turn the rest are dropped and the log says so.
 EXTRA_TURN_CAP = 20
+#: Extra combats bought in one turn, so a Plunderer loop ends.
+EXTRA_COMBAT_CAP = 10
 #: Consecrated Sphinx stops drawing once the library would fall below this,
 #: so its triggers never deck you (the user's rule).
 SPHINX_LIBRARY_FLOOR = 15
@@ -153,6 +155,8 @@ class GameState:
     army: int = 0
     #: Army Treasures spent this turn while animated: they attacked, then died.
     army_spent: int = 0
+    #: Creatures you control have double strike this turn (Akroma's Will).
+    double_strike: bool = False
     #: Set while a tutor waits for its choice: the tutor's restriction.
     pending_tutor: str | None = None
     #: Cards still to put from hand on top of the library (Enter the Infinite).
@@ -282,7 +286,7 @@ def _overridden(info: CardInfo, spec) -> CardInfo:
                                           land_colors=e.land_colors,
                                           enters_tapped=e.enters_tapped,
                                           mana=spec.mana, mana_colors=spec.mana_colors,
-                                          extra_turns=e.extra_turns,
+                                          extra_turns=e.extra_turns, haste=e.haste,
                                           shuffle_self=e.shuffle_self))
 
 
@@ -609,6 +613,8 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False) -> None:
         s.rng.shuffle(s.library)
     else:
         s.graveyard.append(idx)
+    if effect.double_strike:
+        s.double_strike = True
     if effect.thoracle and devotion_to_blue(s) >= len(s.library):
         s.alt_win = card.name
     if effect.exile_library:
@@ -928,6 +934,7 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
     s.lands_played = 0
     s.free_spells_used = 0
     s.pool = []
+    s.double_strike = False
     s.triggers_this_turn = 0
     s.spent_this_turn = dict.fromkeys(_SPEND_CATEGORIES, 0)
     if not extra and s.turn_index > 1:
@@ -1168,29 +1175,10 @@ def _record(rows: list[dict], row: dict) -> None:
 
 
 def _combat(s: GameState) -> None:
-    """Unblocked combat. An `attack` trigger fires once per combat, not once
-    per attacking creature."""
-    attackers = [p for p in s.battlefield if p.is_creature
-                 and (p.entered < s.turn_index or _has_haste(s, p))]
-    animated = _animator_power(s)
-    army = s.army + s.army_spent if animated else 0
-    if not attackers and not army:
+    """Combat, then any extra combats worth buying (Aggravated Assault)."""
+    attackers = _combat_once(s)
+    if attackers is None:
         return
-    _fire(s, "attack")
-    damage = 0.0
-    for perm in attackers:
-        hit = _attack_power(s, perm)
-        damage += hit
-        if perm.card is not None and s.cards[perm.card].is_commander:
-            s.commander_damage += hit
-    if army:
-        specs = [spec for _, spec in _board_specs(s)]
-        each = animated + sum(spec.anthem + spec.treasure_anthem for spec in specs)
-        if any(spec.shared_animosity for spec in specs):
-            each += army - 1
-        damage += army * each
-    s.opponent_life_lost += damage
-    s.log.append(f"T{s.turn}: attack for {damage:g}")
     # A sac outlet with a death payoff out turns spare tokens into triggers.
     if _has_tag(s, "sac_outlet") and any(
             p.card is not None and (spec := s.goal.engine_for(s.cards[p.card].name))
@@ -1199,6 +1187,85 @@ def _combat(s: GameState) -> None:
         if tokens:
             _kill(s, tokens)
     _sac_for_lethal(s)
+    for _ in range(EXTRA_COMBAT_CAP):
+        if s.over or win_label(s) is not None:
+            return
+        cost = _extra_combat_cost(s, attackers)
+        if cost is None or not _extra_combat_worth_it(s, cost):
+            return
+        _pay_extra_combat(s, cost)
+        attackers = _combat_once(s) or []
+        _sac_for_lethal(s)
+
+
+def _extra_combat_cost(s: GameState, attackers: list[Permanent]) -> str | None:
+    """The cheapest payable extra combat on offer. A creature offers one only
+    while it is attacking (Hellkite Charger)."""
+    costs = [spec.extra_combat for perm, spec in _board_specs(s)
+             if spec.extra_combat and (not perm.is_creature or perm in attackers)]
+    units = _units(s)
+    payable = [c for c in costs if plan_payment(units, *parse_cost(c)) is not None]
+    return min(payable, key=lambda c: parse_cost(c)[0] + len(parse_cost(c)[1]), default=None)
+
+
+def _pay_extra_combat(s: GameState, cost: str) -> None:
+    """Pay, untap, and begin a new combat: Vihaan animates every Treasure held."""
+    units = _units(s)
+    _spend(s, plan_payment(units, *parse_cost(cost)), units)
+    s.army = s.treasures
+    s.army_spent = 0
+    s.log.append(f"T{s.turn}: extra combat")
+
+
+def _extra_combat_worth_it(s: GameState, cost: str) -> bool:
+    """Try it on a copy: worth it when it wins, or deals more than the
+    Treasures it costs would deal attacking next turn."""
+    trial = copy.deepcopy(s, {id(s.cards): s.cards, id(s.goal): s.goal})
+    _pay_extra_combat(trial, cost)
+    _combat_once(trial)
+    _sac_for_lethal(trial)
+    if win_label(trial) is not None:
+        return True
+    gain = trial.opponent_life_lost - s.opponent_life_lost
+    lost = max(0, s.treasures - trial.treasures)
+    return gain > lost * _treasure_attack(s, s.treasures)
+
+
+def _treasure_attack(s: GameState, army: int) -> float:
+    """Damage one animated Treasure deals in an army of `army`."""
+    animated = _animator_power(s)
+    if not animated:
+        return 0.0
+    specs = [spec for _, spec in _board_specs(s)]
+    each = animated + sum(spec.anthem + spec.treasure_anthem for spec in specs)
+    if any(spec.shared_animosity for spec in specs):
+        each += army - 1
+    return each
+
+
+def _combat_once(s: GameState) -> list[Permanent] | None:
+    """Unblocked combat. An `attack` trigger fires once per combat, not once
+    per attacking creature. Returns the attackers; None if nothing attacked."""
+    attackers = [p for p in s.battlefield if p.is_creature
+                 and (p.entered < s.turn_index or _has_haste(s, p))]
+    army = s.army + s.army_spent if _animator_power(s) else 0
+    if not attackers and not army:
+        return None
+    _fire(s, "attack")
+    damage = 0.0
+    for perm in attackers:
+        hit = _attack_power(s, perm)
+        damage += hit
+        if perm.card is not None and s.cards[perm.card].is_commander:
+            s.commander_damage += hit
+    damage += army * _treasure_attack(s, army)
+    if s.double_strike:
+        s.commander_damage += sum(_attack_power(s, p) for p in attackers
+                                  if p.card is not None and s.cards[p.card].is_commander)
+        damage *= 2
+    s.opponent_life_lost += damage
+    s.log.append(f"T{s.turn}: attack for {damage:g}")
+    return attackers
 
 
 def _late_reason(s: GameState) -> str:
@@ -1270,8 +1337,13 @@ def _units(s: GameState) -> list[Unit]:
         if not perm.tapped:
             kind = "land" if perm.is_land else "rock"
             units.extend(Unit(colors, kind, i) for colors in _produces(s, perm, statics=statics))
-    units.extend(Unit(_ANY, "treasure", -1) for _ in range(s.treasures))
+    units.extend(Unit(_ANY, "treasure", -1) for _ in range(s.treasures * _treasure_mana(s)))
     return units
+
+
+def _treasure_mana(s: GameState) -> int:
+    """Mana each Treasure makes: 1, or 2 with Goldspan Dragon out."""
+    return max([1] + [spec.treasure_mana for _, spec in _board_specs(s)])
 
 
 def _payment(s: GameState, idx: int, units: list[Unit]) -> list[int] | None:
@@ -1344,7 +1416,11 @@ def _spend(s: GameState, plan: list[int], units: list[Unit]) -> None:
         leftovers.extend(_produces(s, perm)[used:])
         perm.tapped = True
     s.pool = [c for i, c in enumerate(s.pool) if i not in used_pool] + leftovers
-    _spend_treasures(s, sum(1 for u in chosen if u.kind == "treasure"))
+    per = _treasure_mana(s)
+    used = sum(1 for u in chosen if u.kind == "treasure")
+    spent = -(-used // per)
+    s.pool.extend([_ANY] * (spent * per - used))  # the rest of a two-mana Treasure floats
+    _spend_treasures(s, spent)
 
 
 # --- Treasures ---------------------------------------------------------------
@@ -1418,6 +1494,8 @@ def _has_haste(s: GameState, perm: Permanent) -> bool:
     """Another permanent grants outlaws haste and this creature is an outlaw."""
     if perm.card is None:
         return False
+    if s.cards[perm.card].effect.haste:
+        return True
     subtypes = s.cards[perm.card].type_line.partition("—")[2].split()
     return any(t in _OUTLAWS for t in subtypes) and any(
         spec.haste_outlaws and other is not perm for other, spec in _board_specs(s))
@@ -1552,6 +1630,7 @@ def to_dict(s: GameState) -> dict:
         "treasures": s.treasures,
         "army": s.army,
         "army_spent": s.army_spent,
+        "double_strike": s.double_strike,
         "pending_tutor": s.pending_tutor,
         "pending_put_back": s.pending_put_back,
         "loss_by": s.loss_by,
@@ -1641,6 +1720,7 @@ def _from_dict(data: dict) -> GameState:
     plain["used"] = {int(k): v for k, v in data.get("used", {}).items()}
     plain["army"] = data.get("army", 0)
     plain["army_spent"] = data.get("army_spent", 0)
+    plain["double_strike"] = data.get("double_strike", False)
     return GameState(
         cards=cards, goal=goal, goal_raw=data["goal"], turn_cap=data["turn_cap"],
         disruption=data["disruption"], rng=_load_rng(data["rng"]),
