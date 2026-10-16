@@ -98,7 +98,15 @@ it recovers from disruption (`disruption`).
    unless casting it wins the round. `sac_damage` on a `sac_outlet` (Goblin
    Bombardment: 1) is damage per creature sacrificed: it adds reach to the
    lethal sacrifice, and with a Treasure replacer out (Pitiless Plunderer)
-   every animated Treasure is flung after the last combat. In a `battlefield` condition, a
+   every animated Treasure is flung after the last combat. Events
+   `token_created` (per token) and `tokens_created` (once per batch: Kambal)
+   fire on Treasure and token creation; `also_on` gives a card a second event
+   (Mirkwood Bats). An instant in hand with `extra_combat` is bought in combat,
+   never cast in main (Great Train Heist); `combat_treasures` makes a Treasure
+   per creature that connects for the rest of that turn. `treasure_per_army`
+   on a trigger makes a Treasure per animated Treasure attacking (Orcrist,
+   naming Assassin). `draw_once`, `treasure_once`, `mana_once` set a spell's
+   one-shot effects when its text parses wrong (Seize the Spotlight). In a `battlefield` condition, a
    list of alternatives keeps only the cards the deck has (so a swap may cut
    one); a bare card name, or a list with none in the deck, is an error. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed

@@ -98,6 +98,8 @@ def tier(state: GameState, idx: int):
     named = spec is not None or card.name in _plan_names(state)
     if not named and card.effect.held and not card.is_permanent:
         return None
+    if spec is not None and spec.extra_combat and not card.is_permanent:
+        return None  # a combat instant (Great Train Heist): bought in combat, not cast in main
     if not named and card.is_mdfc_land and card.unmodeled:
         return None
     if card.effect.is_ramp:

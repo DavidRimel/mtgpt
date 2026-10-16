@@ -570,6 +570,15 @@
       "note": "top 5: permanents onto the battlefield, the rest into hand",
       "reviewed": "2026-10-01"
     },
+    "Goblin Bombardment": {
+      "status": "override",
+      "note": "sac a creature: 1 damage; flings animated Treasures a replacer returns, and adds reach to lethal",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "sac_outlet": true,
+        "sac_damage": 1
+      }
+    },
     "God-Eternal Bontu": {
       "status": "ignored",
       "note": "sac permanents to draw; not modeled",

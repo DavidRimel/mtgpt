@@ -23,7 +23,7 @@ from .models import Function
 ARCHETYPES = ("voltron", "go_wide", "aristocrats", "spellslinger", "combo", "big_mana", "custom")
 TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
-    "treasure_sacrificed", "artifact_etb",
+    "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -55,12 +55,13 @@ _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disrup
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
-                    "sac_damage")
+                    "sac_damage", "draw_once", "treasure_once", "mana_once")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
 _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine",
-                     "haste_outlaws", "shared_animosity", "token_double")
+                     "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
+                     "treasure_per_army")
 
 
 class GoalError(MtgptError):
@@ -139,6 +140,18 @@ class EngineSpec:
     #: (Aggravated Assault). A creature must be attacking to offer it
     #: (Hellkite Charger).
     extra_combat: str | None = None
+    #: In the extra combat this buys, each creature that connects makes a
+    #: Treasure (Great Train Heist's third mode).
+    combat_treasures: bool = False
+    #: A second trigger event, for a card with two (Mirkwood Bats).
+    also_on: str | None = None
+    #: The trigger makes a Treasure per animated Treasure attacking (Orcrist,
+    #: naming Assassin).
+    treasure_per_army: bool = False
+    #: A spell's one-shot effects on resolution, when its text parses wrong.
+    draw_once: int = 0
+    treasure_once: int = 0
+    mana_once: int = 0
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -356,6 +369,10 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         on = spec.get("on")
         if on is not None and on not in TRIGGER_EVENTS:
             raise GoalError(f"{where}.on", f"{on!r} is not one of {', '.join(TRIGGER_EVENTS)}", [on])
+        also_on = spec.get("also_on")
+        if also_on is not None and also_on not in TRIGGER_EVENTS:
+            raise GoalError(f"{where}.also_on", f"{also_on!r} is not one of {', '.join(TRIGGER_EVENTS)}",
+                            [also_on])
         priority = spec.get("priority")
         if priority is not None and priority not in PRIORITIES:
             raise GoalError(f"{where}.priority", f"{priority!r} is not one of {', '.join(PRIORITIES)}", [priority])
@@ -387,7 +404,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             raise GoalError(f"{where}.mana_colors", "`mana` needs the colors it makes, e.g. \"WUBRG\"")
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
-            extra_combat=extra_combat,
+            extra_combat=extra_combat, also_on=also_on,
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools,
         )))

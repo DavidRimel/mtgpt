@@ -358,3 +358,62 @@ def test_bombardment_damage_counts_toward_a_lethal_sacrifice():
     s.opponent_life_lost = 105
     s = apply(s, PASS)  # combat to 119, then four 3/3s flung for 4
     assert s.win_by is not None
+
+
+# --- Token triggers, one-shot combat spells, army-sized Treasure, spell overrides ----
+
+BATS = card("Mirkwood Bats", "Creature — Bat", "", mana_cost="{3}{B}", power=2.0, identity="B")
+KAMBAL = card("Kambal, Profiteering Mayor", "Legendary Creature — Human Advisor", "",
+              mana_cost="{1}{W}{B}", power=2.0, identity="WB")
+HEIST = card("Great Train Heist", "Instant", "", mana_cost="{R}", identity="R")
+ORCRIST = card("Orcrist, Goblin-cleaver", "Legendary Artifact — Equipment", "", mana_cost="{3}",
+               identity="", colors="")
+SPOTLIGHT = card("Seize the Spotlight", "Sorcery", "", mana_cost="{2}{R}", identity="R")
+TWO_TREASURES = card("Two Treasures", "Sorcery", "Create two Treasure tokens.", mana_cost="{R}",
+                     identity="R")
+
+
+def test_bats_drain_on_each_token_made_and_each_sacrificed():
+    engine = {"Mirkwood Bats": {"on": "token_created", "also_on": "treasure_sacrificed", "drain": 1}}
+    s = game(BATS, TWO_TREASURES, ROCK, engine=engine, on_board=["Mirkwood Bats"],
+             hand=["Two Treasures", "Two Rock"], lands_in_play=1)
+    s = apply(s, {"cast": "Two Treasures"})
+    assert s.opponent_life_lost == 2 * 3
+    s = apply(s, {"cast": "Two Rock"})  # paid with both Treasures
+    assert s.opponent_life_lost == 4 * 3
+
+
+def test_kambal_drains_once_per_batch_of_tokens():
+    engine = {"Kambal, Profiteering Mayor": {"on": "tokens_created", "drain": 1}}
+    s = game(KAMBAL, TWO_TREASURES, engine=engine, on_board=["Kambal, Profiteering Mayor"],
+             hand=["Two Treasures"], lands_in_play=1)
+    s = apply(s, {"cast": "Two Treasures"})
+    assert s.opponent_life_lost == 3
+
+
+def test_a_combat_instant_in_hand_buys_one_extra_combat_with_treasures_per_hit():
+    engine = {**ANIMATE, "Great Train Heist": {"extra_combat": "{2}{R}{R}{R}",
+                                                "combat_treasures": True}}
+    s = at_main_start(game(HEIST, engine=engine, hand=["Great Train Heist"], lands_in_play=5), 3)
+    s = apply(s, PASS)
+    # Combat 1: 2 + 9. Heist from unspent lands: combat 2 is 2 + 9 again, and
+    # each of the four attackers that connects makes a tapped Treasure.
+    assert s.opponent_life_lost == 2 * (2 + 9)
+    assert s.treasures == 3 + 4
+    assert "Great Train Heist" in [s.cards[i].name for i in s.graveyard]
+
+
+def test_orcrist_makes_a_treasure_per_animated_treasure_attacking():
+    engine = {**ANIMATE, "Orcrist, Goblin-cleaver": {"on": "attack", "treasure_per_army": True}}
+    s = at_main_start(game(ORCRIST, engine=engine, on_board=["Orcrist, Goblin-cleaver"]), 4)
+    s = apply(s, PASS)
+    assert s.treasures == 4 + 4
+
+
+def test_a_spell_override_sets_its_one_shot_draw_and_treasure():
+    engine = {"Seize the Spotlight": {"draw_once": 2, "treasure_once": 2}}
+    s = game(SPOTLIGHT, engine=engine, hand=["Seize the Spotlight"], lands_in_play=3)
+    hand = len(s.hand)
+    s = apply(s, {"cast": "Seize the Spotlight"})
+    assert s.treasures == 2
+    assert len(s.hand) == hand - 1 + 2
