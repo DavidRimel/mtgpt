@@ -596,6 +596,8 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False) -> None:
         s.battlefield.append(perm)
         if card.is_creature:
             _fire(s, "creature_etb", exclude=perm)
+        if "Artifact" in card.type_line:
+            _fire(s, "artifact_etb")
     elif effect.approach:
         if from_hand and s.cast_names.count(card.name) >= 2:
             s.alt_win = card.name
@@ -615,6 +617,8 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False) -> None:
     s.extra_turns_pending += effect.extra_turns
     s.pool.extend([_ANY] * effect.mana_once)
     _make_treasures(s, effect.treasure_once)
+    if effect.treasure_per_land:
+        _make_treasures(s, sum(1 for p in s.battlefield if p.is_land))
     for _ in range(effect.fetch_battlefield):
         _fetch_land(s, to_battlefield=True, tapped=effect.fetch_tapped, types=effect.fetch_types)
     for _ in range(effect.fetch_hand):
@@ -1367,6 +1371,8 @@ def _make_treasures(s: GameState, n: int) -> None:
     n += sum(spec.treasure_extra for spec in specs)
     n *= 2 ** sum(1 for spec in specs if spec.token_double)
     s.treasures += n
+    for _ in range(n):
+        _fire(s, "artifact_etb")
 
 
 def _spend_treasures(s: GameState, n: int) -> None:

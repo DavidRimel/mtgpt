@@ -79,7 +79,8 @@ it recovers from disruption (`disruption`).
    **Treasure armies** (Vihaan, Goldwaker): `animate_treasures` (power) makes
    Treasures held at main start attack each combat and die as creatures when
    spent after it (firing `creature_dies`); Treasures made during the turn do
-   not attack. Every Treasure spent fires `on: "treasure_sacrificed"`.
+   not attack. Every Treasure spent fires `on: "treasure_sacrificed"`; every
+   Treasure made and artifact cast fires `on: "artifact_etb"` (Reckless Fireweaver).
    `damage` is life lost by one opponent per trigger (Mayhem Devil), where
    `drain` hits each. `haste_outlaws` lets other outlaws attack the turn they
    enter; `treasure_anthem` (+N to animated Treasures), `shared_animosity`,

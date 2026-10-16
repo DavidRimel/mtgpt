@@ -211,3 +211,28 @@ def test_army_survives_a_save_and_load():
     s.army_spent = 1
     back = from_dict(to_dict(s))
     assert (back.army, back.army_spent) == (3, 1)
+
+
+# --- Artifacts entering and Treasure per land ---------------------------------------
+
+FIREWEAVER = card("Reckless Fireweaver", "Creature — Human Artificer", "", mana_cost="{1}{R}",
+                  power=1.0, identity="R")
+BOUNTY = card("Brass's Bounty", "Sorcery", "For each land you control, create a Treasure token. "
+              "(It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+              mana_cost="{6}{R}", identity="R")
+
+
+def test_artifact_etb_fires_per_treasure_and_per_artifact_cast():
+    engine = {"Reckless Fireweaver": {"on": "artifact_etb", "drain": 1}}
+    s = game(FIREWEAVER, TREASURE_SPELL, ROCK, engine=engine, on_board=["Reckless Fireweaver"],
+             hand=["Treasure Spell", "Two Rock"], lands_in_play=3)
+    s = apply(s, {"cast": "Treasure Spell"})
+    assert s.opponent_life_lost == 3
+    s = apply(s, {"cast": "Two Rock"})
+    assert s.opponent_life_lost == 6
+
+
+def test_brass_bounty_makes_a_treasure_per_land():
+    s = game(BOUNTY, hand=["Brass's Bounty"], lands_in_play=7)
+    s = apply(s, {"cast": "Brass's Bounty"})
+    assert s.treasures == 7

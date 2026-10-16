@@ -42,6 +42,9 @@ _ACTIVATED_ADD = re.compile(
 _MANA_IN_COST = re.compile(r"\{(?:\d+|[WUBRGCX])\}")
 #: A ritual's line: "Add {B}{B}{B}."
 _RITUAL_ADD = re.compile(r"^Add (?P<clause>[^.]*)", re.IGNORECASE)
+#: Reminder text: "(It's an artifact with "{T}, Sacrifice this token: Add...")"
+#: is not an ability of the card, and its colon must not read as a cost.
+_REMINDER = re.compile(r"\s*\([^()]*\)")
 _SYMBOLS = re.compile(r"\{([WUBRGC])\}")
 _N_MANA = re.compile(r"\b(one|two|three|four|five)\s+mana\b", re.IGNORECASE)
 _TREASURE = re.compile(
@@ -151,6 +154,8 @@ class SimEffect:
     lands_from_top: bool = False
     landfall_mana: int = 0
     landfall_treasure: int = 0
+    #: Creates a Treasure for each land you control (Brass's Bounty).
+    treasure_per_land: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
     mana_per_color: bool = False
     cascade: int = 0
@@ -201,7 +206,7 @@ class SimEffect:
     @property
     def is_ramp(self) -> bool:
         return bool(
-            self.mana or self.mana_once or self.treasure_once
+            self.mana or self.mana_once or self.treasure_once or self.treasure_per_land
             or self.fetch_battlefield or self.fetch_hand
             or self.mana_per_color or self.landfall_mana or self.landfall_treasure
             or self.extra_land_drops or self.lands_any_color or self.mana_any_color
@@ -244,7 +249,7 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
     fetch_tapped = False
     tutor = None
 
-    for line in (part.strip() for part in text.split("\n")):
+    for line in (_REMINDER.sub("", part).strip() for part in text.split("\n")):
         if not line or line.lower().startswith("whenever"):
             continue
         activated = _ACTIVATED_ADD.match(line)
@@ -317,6 +322,8 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         # attempt the way a counterspell does.
         held |= {"counterspell"}
         extra.pop("stax")
+    if extra.get("treasure_per_land"):
+        treasure = 0  # "create a Treasure" is per land, not one
     if extra.get("sylvan"):
         draw_turn += 1
     extra.pop("sylvan", None)
@@ -504,6 +511,8 @@ def _mechanics(card: Card, text: str) -> dict:
         out["landfall_mana"] = 1
     if re.search(r"whenever a land you control enters, create a (?:food token or a )?treasure", t):
         out["landfall_treasure"] = 1
+    if re.search(r"for each land you control, create a treasure", t):
+        out["treasure_per_land"] = True
     if "for each color among permanents you control, add one mana of that color" in t:
         out["mana_per_color"] = True
     if m := re.match(r"(cascade(?:, cascade)*)\b", t.split("\n")[0].strip()):

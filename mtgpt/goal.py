@@ -23,7 +23,7 @@ from .models import Function
 ARCHETYPES = ("voltron", "go_wide", "aristocrats", "spellslinger", "combo", "big_mana", "custom")
 TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
-    "treasure_sacrificed",
+    "treasure_sacrificed", "artifact_etb",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)

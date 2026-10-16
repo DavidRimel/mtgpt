@@ -252,3 +252,12 @@ def test_sacrifice_for_mana_is_one_shot():
 def test_instant_stax_is_held_as_an_answer():
     silence = card("Silence", "Instant", "Your opponents can't cast spells this turn.", mana_cost="{W}")
     assert "counterspell" in effect_of(silence, G).held
+
+
+def test_treasure_reminder_text_is_not_an_activated_cost():
+    big_score = card("Big Score", "Instant", "As an additional cost to cast this spell, discard a "
+                     "card.\nDraw two cards and create two Treasure tokens. (They're artifacts with "
+                     "\"{T}, Sacrifice this token: Add one mana of any color.\")", mana_cost="{3}{R}")
+    effect = effect_of(big_score, frozenset("R"))
+    assert effect.draw_once == 2
+    assert effect.treasure_once == 2
