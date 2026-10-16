@@ -1000,11 +1000,12 @@
     },
     "Orcrist, Goblin-cleaver": {
       "status": "override",
-      "note": "name Assassin: a Treasure per animated Treasure when the equipped creature connects",
+      "note": "name Assassin: a Treasure per animated Treasure when the equipped creature connects; equip 3 paid on cast",
       "reviewed": "2026-10-16",
       "rule": {
         "on": "attack",
-        "treasure_per_army": true
+        "treasure_per_army": true,
+        "equip": 3
       }
     },
     "Pact of Negation": {
@@ -1176,11 +1177,12 @@
     },
     "Skullclamp": {
       "status": "override",
-      "note": "clamp an animated Treasure post-combat and spend it: estimated one clamp (draw 2) per combat with attackers",
+      "note": "clamp an animated Treasure post-combat and spend it: est. one clamp (draw 2) per combat; equip 1 paid on cast",
       "reviewed": "2026-10-16",
       "rule": {
         "on": "attack",
-        "draw": 2
+        "draw": 2,
+        "equip": 1
       }
     },
     "Smothering Tithe": {
@@ -1316,11 +1318,12 @@
     },
     "The Reaver Cleaver": {
       "status": "override",
-      "note": "+1/+1; Treasures equal to combat damage, ~3 on Vihaan",
+      "note": "+1/+1; Treasures equal to combat damage, ~3 on Vihaan; equip 3 paid on cast",
       "reviewed": "2026-10-16",
       "rule": {
         "on": "attack",
-        "treasure": 3
+        "treasure": 3,
+        "equip": 3
       }
     },
     "The Serpent Society": {
