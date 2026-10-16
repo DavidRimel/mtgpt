@@ -148,6 +148,11 @@ class GameState:
     #: Mana floating this main phase, one entry per mana.
     pool: list[frozenset[str]] = field(default_factory=list)
     treasures: int = 0
+    #: Treasures held when this main phase began and not yet spent: with an
+    #: animator out they attack (vigilance) and may still pay after combat.
+    army: int = 0
+    #: Army Treasures spent this turn while animated: they attacked, then died.
+    army_spent: int = 0
     #: Set while a tutor waits for its choice: the tutor's restriction.
     pending_tutor: str | None = None
     #: Cards still to put from hand on top of the library (Enter the Infinite).
@@ -372,6 +377,8 @@ def evaluate(state: GameState, cond: Condition) -> bool:
         return production(state) + state.treasures >= cond.n
     if kind == "board_power":
         return board_power(state) >= cond.n
+    if kind == "treasures":
+        return state.treasures >= cond.n
     if kind == "cards_in_hand":
         return len(state.hand) >= cond.n
     if kind == "opponent_life_lost":
@@ -505,7 +512,7 @@ def _put_land(s: GameState, idx: int, *, tapped: bool) -> None:
         if perm.card is not None and not perm.is_land:
             effect = s.cards[perm.card].effect
             s.pool.extend([_ANY] * effect.landfall_mana)
-            s.treasures += effect.landfall_treasure
+            _make_treasures(s, effect.landfall_treasure)
 
 
 def _cast(s: GameState, name: str) -> None:
@@ -607,7 +614,7 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False) -> None:
         s.library = []
     s.extra_turns_pending += effect.extra_turns
     s.pool.extend([_ANY] * effect.mana_once)
-    s.treasures += effect.treasure_once
+    _make_treasures(s, effect.treasure_once)
     for _ in range(effect.fetch_battlefield):
         _fetch_land(s, to_battlefield=True, tapped=effect.fetch_tapped, types=effect.fetch_types)
     for _ in range(effect.fetch_hand):
@@ -838,9 +845,9 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
                 s.triggers_this_turn += 1
             return
         s.triggers_this_turn += 1
-        s.opponent_life_lost += spec.drain * OPPONENTS
+        s.opponent_life_lost += spec.drain * OPPONENTS + spec.damage
         _draw(s, spec.draw)
-        s.treasures += spec.treasure
+        _make_treasures(s, spec.treasure)
         for _ in range(spec.tokens):
             token = Permanent(card=None, name="Token", power=spec.token_power,
                               is_creature=True, entered=s.turn_index)
@@ -939,6 +946,8 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
         _draw(s, 1)
     if not extra and not s.over:
         _disrupt(s)
+    s.army = s.treasures
+    s.army_spent = 0
 
 
 def _opponents_draws(s: GameState) -> None:
@@ -952,7 +961,7 @@ def _opponents_draws(s: GameState) -> None:
             if len(s.library) - effect.opp_draw_cards >= SPHINX_LIBRARY_FLOOR:
                 _draw(s, effect.opp_draw_cards)
         if effect.opp_draw_treasure:
-            s.treasures += TITHE_TREASURES_PER_ROUND
+            _make_treasures(s, TITHE_TREASURES_PER_ROUND)
 
 
 def _opponent_win_attempt(s: GameState) -> None:
@@ -1157,8 +1166,11 @@ def _record(rows: list[dict], row: dict) -> None:
 def _combat(s: GameState) -> None:
     """Unblocked combat. An `attack` trigger fires once per combat, not once
     per attacking creature."""
-    attackers = [p for p in s.battlefield if p.is_creature and p.entered < s.turn_index]
-    if not attackers:
+    attackers = [p for p in s.battlefield if p.is_creature
+                 and (p.entered < s.turn_index or _has_haste(s, p))]
+    animated = _animator_power(s)
+    army = s.army + s.army_spent if animated else 0
+    if not attackers and not army:
         return
     _fire(s, "attack")
     damage = 0.0
@@ -1167,6 +1179,12 @@ def _combat(s: GameState) -> None:
         damage += hit
         if perm.card is not None and s.cards[perm.card].is_commander:
             s.commander_damage += hit
+    if army:
+        specs = [spec for _, spec in _board_specs(s)]
+        each = animated + sum(spec.anthem + spec.treasure_anthem for spec in specs)
+        if any(spec.shared_animosity for spec in specs):
+            each += army - 1
+        damage += army * each
     s.opponent_life_lost += damage
     s.log.append(f"T{s.turn}: attack for {damage:g}")
     # A sac outlet with a death payoff out turns spare tokens into triggers.
@@ -1176,6 +1194,7 @@ def _combat(s: GameState) -> None:
         tokens = [p for p in s.battlefield if p.card is None and p.is_creature]
         if tokens:
             _kill(s, tokens)
+    _sac_for_lethal(s)
 
 
 def _late_reason(s: GameState) -> str:
@@ -1321,7 +1340,81 @@ def _spend(s: GameState, plan: list[int], units: list[Unit]) -> None:
         leftovers.extend(_produces(s, perm)[used:])
         perm.tapped = True
     s.pool = [c for i, c in enumerate(s.pool) if i not in used_pool] + leftovers
-    s.treasures -= sum(1 for u in chosen if u.kind == "treasure")
+    _spend_treasures(s, sum(1 for u in chosen if u.kind == "treasure"))
+
+
+# --- Treasures ---------------------------------------------------------------
+
+_OUTLAWS = ("Assassin", "Mercenary", "Pirate", "Rogue", "Warlock")
+
+
+def _board_specs(s: GameState):
+    """(permanent, engine spec) for each permanent the goal gives a spec."""
+    for perm in s.battlefield:
+        if perm.card is not None and (spec := s.goal.engine_for(s.cards[perm.card].name)):
+            yield perm, spec
+
+
+def _animator_power(s: GameState) -> int:
+    return max((spec.animate_treasures for _, spec in _board_specs(s)), default=0)
+
+
+def _make_treasures(s: GameState, n: int) -> None:
+    """Create `n` Treasures: Xorn's extra first, then each doubler doubles."""
+    if n <= 0:
+        return
+    specs = [spec for _, spec in _board_specs(s)]
+    n += sum(spec.treasure_extra for spec in specs)
+    n *= 2 ** sum(1 for spec in specs if spec.token_double)
+    s.treasures += n
+
+
+def _spend_treasures(s: GameState, n: int) -> None:
+    """Sacrifice `n` Treasures. With an animator out the army goes first: it
+    attacked already (vigilance) and dies as a creature. Without one, those
+    made this turn go first, keeping the army for an animator cast later."""
+    for _ in range(n):
+        animated = False
+        if s.army and (_animator_power(s) or s.treasures <= s.army):
+            s.army -= 1
+            if _animator_power(s):
+                s.army_spent += 1
+                animated = True
+        s.treasures -= 1
+        _fire(s, "treasure_sacrificed")
+        if animated:
+            _fire(s, "creature_dies")
+
+
+def _treasure_payoff(s: GameState) -> bool:
+    return any(spec.on in ("creature_dies", "treasure_sacrificed") and (spec.drain or spec.damage)
+               for _, spec in _board_specs(s))
+
+
+def _sac_for_lethal(s: GameState) -> None:
+    """After combat, sacrifice every Treasure when the drains that follow win."""
+    if not s.treasures or not _treasure_payoff(s) or win_label(s) is not None:
+        return
+    trial = copy.deepcopy(s, {id(s.cards): s.cards, id(s.goal): s.goal})
+    _sac_all_treasures(trial)
+    if win_label(trial) is None:
+        return
+    s.log.append(f"T{s.turn}: sacrifice {s.treasures} Treasures for lethal")
+    _sac_all_treasures(s)
+
+
+def _sac_all_treasures(s: GameState) -> None:
+    while s.treasures > 0:
+        _spend_treasures(s, 1)
+
+
+def _has_haste(s: GameState, perm: Permanent) -> bool:
+    """Another permanent grants outlaws haste and this creature is an outlaw."""
+    if perm.card is None:
+        return False
+    subtypes = s.cards[perm.card].type_line.partition("—")[2].split()
+    return any(t in _OUTLAWS for t in subtypes) and any(
+        spec.haste_outlaws and other is not perm for other, spec in _board_specs(s))
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -1451,6 +1544,8 @@ def to_dict(s: GameState) -> dict:
         "tutors_left": s.tutors_left,
         "pool": [sorted(c) for c in s.pool],
         "treasures": s.treasures,
+        "army": s.army,
+        "army_spent": s.army_spent,
         "pending_tutor": s.pending_tutor,
         "pending_put_back": s.pending_put_back,
         "loss_by": s.loss_by,
@@ -1538,6 +1633,8 @@ def _from_dict(data: dict) -> GameState:
     plain["pending_tutor_source"] = data.get("pending_tutor_source")
     plain["mulligan_reasons"] = data.get("mulligan_reasons", [])
     plain["used"] = {int(k): v for k, v in data.get("used", {}).items()}
+    plain["army"] = data.get("army", 0)
+    plain["army_spent"] = data.get("army_spent", 0)
     return GameState(
         cards=cards, goal=goal, goal_raw=data["goal"], turn_cap=data["turn_cap"],
         disruption=data["disruption"], rng=_load_rng(data["rng"]),

@@ -23,11 +23,13 @@ from .models import Function
 ARCHETYPES = ("voltron", "go_wide", "aristocrats", "spellslinger", "combo", "big_mana", "custom")
 TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
+    "treasure_sacrificed",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
 NUMERIC_CONDITIONS = (
     "mana_available", "board_power", "cards_in_hand", "opponent_life_lost", "commander_damage",
+    "treasures",
 )
 PRIORITIES = ("engine", "hold")
 #: Opponents in a Commander pod: 40 life each is 120 to win by damage or drain.
@@ -51,11 +53,13 @@ _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disrup
                 "opponent_win", "target_round")
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
-_INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana")
+_INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
+                    "animate_treasures", "treasure_anthem", "treasure_extra")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
-_BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine")
+_BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine",
+                     "haste_outlaws", "shared_animosity", "token_double")
 
 
 class GoalError(MtgptError):
@@ -110,10 +114,26 @@ class EngineSpec:
     #: Mana this permanent taps for each turn, and its colors (Bloom Tender).
     mana: int = 0
     mana_colors: frozenset[str] = frozenset()
+    #: Life lost by one opponent per trigger (Mayhem Devil's ping), where
+    #: `drain` hits each opponent.
+    damage: int = 0
+    #: Treasures held at main start attack as creatures of this power, then die
+    #: as creatures when spent after combat (Vihaan, Goldwaker).
+    animate_treasures: int = 0
+    #: Other outlaws you control can attack the turn they enter.
+    haste_outlaws: bool = False
+    #: +N power to each animated Treasure (Tempered Steel).
+    treasure_anthem: int = 0
+    #: Each animated Treasure gets +1 for each other one attacking (Shared Animosity).
+    shared_animosity: bool = False
+    #: Each Treasure creation makes this many more (Xorn); then doubling applies.
+    treasure_extra: int = 0
+    #: Token creation makes twice as many (Anointed Procession).
+    token_double: bool = False
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
-            return self.drain > 0
+            return self.drain > 0 or self.damage > 0
         return tag in ENGINE_TAGS and bool(getattr(self, tag))
 
 
@@ -327,7 +347,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             if not isinstance(value, bool):
                 raise GoalError(f"{where}.{key}", "must be true or false", [value])
             bools[key] = value
-        if on is None and any(ints[k] for k in ("drain", "draw", "treasure", "tokens")):
+        if on is None and any(ints[k] for k in ("drain", "draw", "treasure", "tokens", "damage")):
             raise GoalError(f"{where}.on", "a trigger effect needs an `on` event")
         alt_cost = spec.get("alt_cost")
         if alt_cost is not None and not (isinstance(alt_cost, str) and _MANA_COST.fullmatch(alt_cost)):

@@ -1,0 +1,213 @@
+"""Treasure armies: Vihaan, Goldwaker and the cards that feed and pay off on it.
+
+A Treasure held when the turn's main phase begins attacks as a creature if an
+animator is out (vigilance: it can still pay for spells after combat), and a
+Treasure spent after attacking dies as a creature. Any Treasure spent is an
+artifact sacrifice. Treasures made during the turn arrive after combat began,
+so they do not attack.
+"""
+
+import pytest
+
+from mtgpt.goal import GoalError, load_goal
+from mtgpt.goldfish.engine import apply, evaluate, from_dict, to_dict
+from mtgpt.models import ResolvedDeck
+
+from simdeck import NEVER, card, rigged
+
+PASS = {"pass": True}
+
+VIHAAN = card("Vihaan, Goldwaker", "Legendary Creature — Dwarf Warlock",
+              "Other outlaws you control have vigilance and haste. (Assassins, Mercenaries, "
+              "Pirates, Rogues, and Warlocks are outlaws.)\nAt the beginning of combat on your "
+              "turn, you may have Treasures you control become 3/3 Construct Assassin artifact "
+              "creatures in addition to their other types until end of turn.",
+              mana_cost="{R}{W}{B}", power=2.0, identity="RWB", colors="RWB")
+PRISM = card("Prism Land", "Land", "{T}: Add one mana of any color.", produced_mana="WUBRG",
+             identity="", colors="")
+PAYOFF = card("Death Payoff", "Creature — Human Cleric", "", mana_cost="{2}{B}", power=0.0,
+              identity="B")
+SAC_PAYOFF = card("Sac Payoff", "Enchantment", "", mana_cost="{1}{R}", identity="R")
+ROCK = card("Two Rock", "Artifact", "", mana_cost="{2}", identity="", colors="")
+TREASURE_SPELL = card("Treasure Spell", "Sorcery", "Create a Treasure token.", mana_cost="{R}",
+                      identity="R")
+XORN = card("Xorn", "Creature — Elemental", "", mana_cost="{2}{R}", power=3.0, identity="R")
+PROCESSION = card("Anointed Procession", "Enchantment", "", mana_cost="{3}{W}", identity="W")
+ROGUE = card("Hasty Rogue", "Creature — Human Rogue", "", mana_cost="{1}", power=3.0, identity="B")
+BEAR = card("Plain Bear", "Creature — Bear", "", mana_cost="{1}", power=2.0, identity="R")
+STEEL = card("Tempered Steel", "Enchantment", "", mana_cost="{1}{W}{W}", identity="W")
+ANIMOSITY = card("Shared Animosity", "Enchantment", "", mana_cost="{2}{R}", identity="R")
+
+ANIMATE = {"Vihaan, Goldwaker": {"animate_treasures": 3, "haste_outlaws": True}}
+
+
+def mardu(*spells):
+    lands = 99 - len(spells)
+    return ResolvedDeck(commanders=(VIHAAN,),
+                        cards=tuple((1, s) for s in spells) + ((lands, PRISM),))
+
+
+def game(*spells, engine=None, win=NEVER, thing="commander", **kw):
+    goal = {"archetype": "custom", "thing": thing, "win": win, "engine": engine or {}}
+    return rigged(source=mardu(*spells), land="Prism Land", goal=goal, commander_out=True, **kw)
+
+
+def at_main_start(s, treasures):
+    """Treasures held when the main phase began: they will attack."""
+    s.treasures = treasures
+    s.army = treasures
+    return s
+
+
+# --- Animation -------------------------------------------------------------------
+
+
+def test_treasures_held_at_main_start_attack_for_the_animated_power():
+    s = at_main_start(game(engine=ANIMATE), 3)
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 3 * 3
+
+
+def test_treasures_made_during_the_turn_do_not_attack():
+    s = game(engine=ANIMATE)
+    s.treasures = 3  # made this turn: not held at main start
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2
+
+
+def test_held_treasures_attack_on_the_next_turn():
+    s = game(engine=ANIMATE)
+    s.treasures = 3
+    s = apply(s, PASS)   # turn 1: Vihaan alone
+    s = apply(s, PASS)   # turn 2: Vihaan and three 3/3s
+    assert s.opponent_life_lost == 2 + (2 + 9)
+
+
+def test_without_an_animator_treasures_never_attack():
+    s = at_main_start(game(), 3)
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2
+
+
+def test_treasure_anthem_and_shared_animosity_pump_animated_treasures():
+    engine = {**ANIMATE, "Tempered Steel": {"treasure_anthem": 2},
+              "Shared Animosity": {"shared_animosity": True}}
+    s = at_main_start(game(STEEL, ANIMOSITY, engine=engine,
+                           on_board=["Tempered Steel", "Shared Animosity"]), 3)
+    s = apply(s, PASS)
+    # Each Treasure: 3 base + 2 Tempered Steel + 2 for the two other Assassins attacking.
+    assert s.opponent_life_lost == 2 + 3 * (3 + 2 + 2)
+
+
+# --- Treasure deaths -------------------------------------------------------------
+
+
+def test_a_treasure_spent_after_attacking_dies_as_a_creature():
+    engine = {**ANIMATE, "Death Payoff": {"on": "creature_dies", "drain": 1}}
+    s = at_main_start(game(PAYOFF, ROCK, engine=engine, on_board=["Death Payoff"],
+                           hand=["Two Rock"]), 2)
+    s = apply(s, {"cast": "Two Rock"})
+    assert s.opponent_life_lost == 2 * 3  # two deaths, each drains three opponents
+    s = apply(s, PASS)
+    # Both still attacked first: vigilance, then spent in the second main phase.
+    assert s.opponent_life_lost == 6 + 2 + 2 * 3
+
+
+def test_a_treasure_made_this_turn_is_not_a_creature_when_spent():
+    engine = {**ANIMATE, "Death Payoff": {"on": "creature_dies", "drain": 1}}
+    s = game(PAYOFF, ROCK, engine=engine, on_board=["Death Payoff"], hand=["Two Rock"])
+    s.treasures = 2
+    s = apply(s, {"cast": "Two Rock"})
+    assert s.opponent_life_lost == 0
+
+
+def test_any_treasure_spent_fires_treasure_sacrificed():
+    engine = {"Sac Payoff": {"on": "treasure_sacrificed", "damage": 1}}
+    s = game(SAC_PAYOFF, ROCK, engine=engine, on_board=["Sac Payoff"], hand=["Two Rock"])
+    s.treasures = 2
+    s = apply(s, {"cast": "Two Rock"})
+    assert s.opponent_life_lost == 2  # damage hits one target, not each opponent
+
+
+def test_treasures_born_from_a_treasure_death_do_not_attack():
+    engine = {**ANIMATE, "Death Payoff": {"on": "creature_dies", "treasure": 1}}
+    s = at_main_start(game(PAYOFF, ROCK, engine=engine, on_board=["Death Payoff"],
+                           hand=["Two Rock"]), 2)
+    s = apply(s, {"cast": "Two Rock"})
+    assert s.treasures == 2  # Pitiless Plunderer replaced both
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 2 * 3  # the replacements came after combat
+
+
+# --- Sacrifice for lethal --------------------------------------------------------
+
+
+def test_treasures_are_sacrificed_after_combat_when_that_is_lethal():
+    engine = {**ANIMATE, "Death Payoff": {"on": "creature_dies", "drain": 1}}
+    s = at_main_start(game(PAYOFF, engine=engine, on_board=["Death Payoff"],
+                           win={"opponent_life_lost": 120}), 4)
+    s.opponent_life_lost = 100
+    s = apply(s, PASS)
+    # 100 + 2 + 12 = 114 from combat; four sacrificed 3/3s drain 12 more.
+    assert s.win_by is not None
+    assert s.treasures == 0
+
+
+def test_treasures_are_kept_when_sacrificing_them_is_not_lethal():
+    engine = {**ANIMATE, "Death Payoff": {"on": "creature_dies", "drain": 1}}
+    s = at_main_start(game(PAYOFF, engine=engine, on_board=["Death Payoff"],
+                           win={"opponent_life_lost": 120}), 4)
+    s = apply(s, PASS)
+    assert s.win_by is None
+    assert s.treasures == 4
+
+
+# --- Doublers ----------------------------------------------------------------------
+
+
+def test_treasure_extra_then_token_doubling():
+    engine = {"Xorn": {"treasure_extra": 1}, "Anointed Procession": {"token_double": True}}
+    s = game(XORN, PROCESSION, TREASURE_SPELL, engine=engine,
+             on_board=["Xorn", "Anointed Procession"], hand=["Treasure Spell"], lands_in_play=1)
+    s = apply(s, {"cast": "Treasure Spell"})
+    assert s.treasures == (1 + 1) * 2
+
+
+# --- Haste ---------------------------------------------------------------------------
+
+
+def test_outlaws_attack_the_turn_they_enter_with_a_haste_granter():
+    s = game(ROGUE, BEAR, engine=ANIMATE, hand=["Hasty Rogue", "Plain Bear"], lands_in_play=2)
+    s = apply(s, {"cast": "Hasty Rogue"})
+    s = apply(s, {"cast": "Plain Bear"})
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 3  # the Rogue swings, the Bear is summoning sick
+
+
+# --- Goal and state ------------------------------------------------------------------
+
+
+def test_treasures_condition_counts_treasures_held():
+    s = game(engine=ANIMATE, thing={"all": ["commander", {"treasures": 4}]})
+    s.treasures = 3
+    assert not evaluate(s, s.goal.thing)
+    s.treasures = 4
+    assert evaluate(s, s.goal.thing)
+
+
+def test_treasure_sacrificed_is_a_trigger_event_and_damage_needs_one():
+    names = ["Sac Payoff", "Vihaan, Goldwaker"]
+    goal = load_goal({"archetype": "go_wide",
+                      "engine": {"Sac Payoff": {"on": "treasure_sacrificed", "damage": 1}}},
+                     deck_names=names)
+    assert goal.engine_for("Sac Payoff").damage == 1
+    with pytest.raises(GoalError):
+        load_goal({"archetype": "go_wide", "engine": {"Sac Payoff": {"damage": 1}}},
+                  deck_names=names)
+
+
+def test_army_survives_a_save_and_load():
+    s = at_main_start(game(engine=ANIMATE), 3)
+    s.army_spent = 1
+    back = from_dict(to_dict(s))
+    assert (back.army, back.army_spent) == (3, 1)

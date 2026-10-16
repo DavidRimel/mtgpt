@@ -75,7 +75,18 @@ it recovers from disruption (`disruption`).
    out — Jodah, Fist of Suns — with commander tax still added; `mana` (number)
    with `mana_colors` (e.g. `"WUBRG"`) for a permanent that taps for more than
    its text parses — Bloom Tender, Faeburrow Elder, or Lotus Cobra's landfall as
-   a per-turn estimate). Engine names must be in the deck: a `GoalError`
+   a per-turn estimate).
+   **Treasure armies** (Vihaan, Goldwaker): `animate_treasures` (power) makes
+   Treasures held at main start attack each combat and die as creatures when
+   spent after it (firing `creature_dies`); Treasures made during the turn do
+   not attack. Every Treasure spent fires `on: "treasure_sacrificed"`.
+   `damage` is life lost by one opponent per trigger (Mayhem Devil), where
+   `drain` hits each. `haste_outlaws` lets other outlaws attack the turn they
+   enter; `treasure_anthem` (+N to animated Treasures), `shared_animosity`,
+   `treasure_extra` (Xorn: +N per creation) and `token_double` (Anointed
+   Procession) shape the army. With a death or sacrifice payoff out, the pilot
+   sacrifices every Treasure after combat when that wins. The condition
+   `{"treasures": N}` counts Treasures held. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed
    effect, so restate anything from its text you still want (a Phyrexian Arena
    override with only a `drain` no longer draws).
