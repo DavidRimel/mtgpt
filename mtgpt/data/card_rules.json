@@ -18,13 +18,16 @@
       "reviewed": "2026-10-01"
     },
     "Aggravated Assault": {
-      "status": "parsed",
-      "note": "extra combats unmodeled (sim gap); Vihaan+Plunderer combo in goal",
-      "reviewed": "2026-10-16"
+      "status": "override",
+      "note": "repeatable {3}{R}{R}: untap, extra combat (Vihaan re-animates Treasures)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "extra_combat": "{3}{R}{R}"
+      }
     },
     "Akroma's Will": {
       "status": "parsed",
-      "note": "held protection, wipe-proof; double-strike mode unmodeled",
+      "note": "held protection, wipe-proof; cast for team double strike when that wins the round",
       "reviewed": "2026-10-16"
     },
     "All Is Dust": {
@@ -493,6 +496,11 @@
       "note": "MDFC: removal held in hand, or a B land",
       "reviewed": "2026-10-01"
     },
+    "Fellwar Stone": {
+      "status": "parsed",
+      "note": "mana rock, any deck color",
+      "reviewed": "2026-10-16"
+    },
     "Fierce Guardianship": {
       "status": "parsed",
       "note": "free counterspell (noncreature) held as an answer",
@@ -569,11 +577,12 @@
     },
     "Goldspan Dragon": {
       "status": "override",
-      "note": "Treasure on attack; Treasures tapping for 2 and its haste unmodeled (sim gap)",
+      "note": "Treasure on attack; Treasures tap for two; haste from keywords",
       "reviewed": "2026-10-16",
       "rule": {
         "on": "attack",
-        "treasure": 1
+        "treasure": 1,
+        "treasure_mana": 2
       }
     },
     "Golgari Charm": {
@@ -603,9 +612,11 @@
     },
     "Grim Hireling": {
       "status": "override",
-      "note": "treasures on combat damage; -X/-X removal from treasures",
-      "reviewed": "2026-10-01",
+      "note": "two Treasures when creatures connect (each attack in a goldfish); -X/-X from Treasures as a removal engine",
+      "reviewed": "2026-10-16",
       "rule": {
+        "on": "attack",
+        "treasure": 2,
         "removal_engine": true
       }
     },
@@ -630,9 +641,12 @@
       "reviewed": "2026-10-01"
     },
     "Hellkite Charger": {
-      "status": "parsed",
-      "note": "5/5 flyer body; extra combat for 7 and haste unmodeled (combo in goal)",
-      "reviewed": "2026-10-16"
+      "status": "override",
+      "note": "on attack pay {5}{R}{R}: untap, extra combat; haste from keywords",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "extra_combat": "{5}{R}{R}"
+      }
     },
     "Heroic Intervention": {
       "status": "parsed",
@@ -1097,9 +1111,13 @@
       "reviewed": "2026-10-01"
     },
     "Skullclamp": {
-      "status": "parsed",
-      "note": "draw-2 on equipped death not modeled; only its +1 power is",
-      "reviewed": "2026-10-01"
+      "status": "override",
+      "note": "clamp an animated Treasure post-combat and spend it: estimated one clamp (draw 2) per combat with attackers",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "draw": 2
+      }
     },
     "Smothering Tithe": {
       "status": "parsed",
@@ -1200,6 +1218,11 @@
       "note": "protection that survives a wipe",
       "reviewed": "2026-10-01"
     },
+    "Teferi's Protection": {
+      "status": "parsed",
+      "note": "held protection, wipe-proof",
+      "reviewed": "2026-10-16"
+    },
     "Tempered Steel": {
       "status": "override",
       "note": "+2 to animated Treasures (artifact creatures)",
@@ -1274,6 +1297,15 @@
       "note": "combat draw; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Treasure Dredger": {
+      "status": "override",
+      "note": "{1},T: Treasure each turn; modeled free (optimistic by 1 mana/turn) - it converts spare mana into an army Treasure",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
+    },
     "Unexpected Windfall": {
       "status": "parsed",
       "note": "draw 2 + 2 Treasures; discard cost unmodeled",
@@ -1306,6 +1338,11 @@
         "animate_treasures": 3,
         "haste_outlaws": true
       }
+    },
+    "Vindicate": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-10-16"
     },
     "Void Winnower": {
       "status": "parsed",
