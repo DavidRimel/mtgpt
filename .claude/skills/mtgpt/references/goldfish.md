@@ -95,7 +95,10 @@ it recovers from disruption (`disruption`).
    most 10 extra combats a turn). `treasure_mana: 2` makes Treasures tap for two
    (Goldspan Dragon). Haste is read from the card's keywords and survives an
    override; a team double-strike spell (Akroma's Will) is held as protection
-   unless casting it wins the round. In a `battlefield` condition, a
+   unless casting it wins the round. `sac_damage` on a `sac_outlet` (Goblin
+   Bombardment: 1) is damage per creature sacrificed: it adds reach to the
+   lethal sacrifice, and with a Treasure replacer out (Pitiless Plunderer)
+   every animated Treasure is flung after the last combat. In a `battlefield` condition, a
    list of alternatives keeps only the cards the deck has (so a swap may cut
    one); a bare card name, or a list with none in the deck, is an error. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed

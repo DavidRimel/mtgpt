@@ -1192,10 +1192,12 @@ def _combat(s: GameState) -> None:
             return
         cost = _extra_combat_cost(s, attackers)
         if cost is None or not _extra_combat_worth_it(s, cost):
-            return
+            break
         _pay_extra_combat(s, cost)
         attackers = _combat_once(s) or []
         _sac_for_lethal(s)
+    if win_label(s) is None:
+        _fling_replaced_treasures(s)
 
 
 def _extra_combat_cost(s: GameState, attackers: list[Permanent]) -> str | None:
@@ -1451,7 +1453,7 @@ def _make_treasures(s: GameState, n: int) -> None:
         _fire(s, "artifact_etb")
 
 
-def _spend_treasures(s: GameState, n: int) -> None:
+def _spend_treasures(s: GameState, n: int, outlet_damage: int = 0) -> None:
     """Sacrifice `n` Treasures. With an animator out the army goes first: it
     attacked already (vigilance) and dies as a creature. Without one, those
     made this turn go first, keeping the army for an animator cast later."""
@@ -1462,6 +1464,7 @@ def _spend_treasures(s: GameState, n: int) -> None:
             if _animator_power(s):
                 s.army_spent += 1
                 animated = True
+                s.opponent_life_lost += outlet_damage  # flung, not tapped for mana
         s.treasures -= 1
         _fire(s, "treasure_sacrificed")
         if animated:
@@ -1469,8 +1472,28 @@ def _spend_treasures(s: GameState, n: int) -> None:
 
 
 def _treasure_payoff(s: GameState) -> bool:
-    return any(spec.on in ("creature_dies", "treasure_sacrificed") and (spec.drain or spec.damage)
-               for _, spec in _board_specs(s))
+    return any((spec.on in ("creature_dies", "treasure_sacrificed") and (spec.drain or spec.damage))
+               or spec.sac_damage for _, spec in _board_specs(s))
+
+
+def _outlet_damage(s: GameState) -> int:
+    """Damage per creature sacrificed to the best damage outlet out."""
+    return max((spec.sac_damage for _, spec in _board_specs(s) if spec.sac_outlet), default=0)
+
+
+def _fling_replaced_treasures(s: GameState) -> None:
+    """After the last combat, with a damage outlet and something that replaces
+    a dying creature with a Treasure (Pitiless Plunderer), fling every animated
+    Treasure: the damage is free, since each comes back."""
+    damage = _outlet_damage(s)
+    if not damage or not _animator_power(s) or not any(
+            spec.on == "creature_dies" and spec.treasure for _, spec in _board_specs(s)):
+        return
+    flung = s.army
+    for _ in range(flung):
+        _spend_treasures(s, 1, damage)
+    if flung:
+        s.log.append(f"T{s.turn}: fling {flung} Treasures")
 
 
 def _sac_for_lethal(s: GameState) -> None:
@@ -1486,8 +1509,9 @@ def _sac_for_lethal(s: GameState) -> None:
 
 
 def _sac_all_treasures(s: GameState) -> None:
+    damage = _outlet_damage(s)
     while s.treasures > 0:
-        _spend_treasures(s, 1)
+        _spend_treasures(s, 1, damage)
 
 
 def _has_haste(s: GameState, perm: Permanent) -> bool:

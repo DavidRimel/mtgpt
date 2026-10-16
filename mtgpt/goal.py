@@ -54,7 +54,8 @@ _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disrup
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
-                    "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana")
+                    "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
+                    "sac_damage")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -130,6 +131,8 @@ class EngineSpec:
     treasure_extra: int = 0
     #: Token creation makes twice as many (Anointed Procession).
     token_double: bool = False
+    #: Damage dealt per creature sacrificed to this outlet (Goblin Bombardment).
+    sac_damage: int = 0
     #: Each Treasure makes this much mana when sacrificed (Goldspan Dragon: 2).
     treasure_mana: int = 0
     #: Mana cost of an extra combat after this one, untapping your creatures

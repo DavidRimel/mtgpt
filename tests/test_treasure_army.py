@@ -326,3 +326,35 @@ def test_extra_state_survives_a_save_and_load():
     s = game(engine=ANIMATE)
     s.double_strike = True
     assert from_dict(to_dict(s)).double_strike
+
+
+# --- A sacrifice outlet that deals damage (Goblin Bombardment) ----------------------
+
+BOMBARDMENT = card("Goblin Bombardment", "Enchantment", "Sacrifice a creature: Goblin Bombardment "
+                   "deals 1 damage to any target.", mana_cost="{1}{R}", identity="R")
+OUTLET = {"Goblin Bombardment": {"sac_outlet": True, "sac_damage": 1}}
+
+
+def test_bombardment_flings_animated_treasures_a_replacer_gives_back():
+    engine = {**ANIMATE, **OUTLET, "Death Payoff": {"on": "creature_dies", "treasure": 1}}
+    s = at_main_start(game(BOMBARDMENT, PAYOFF, engine=engine,
+                           on_board=["Goblin Bombardment", "Death Payoff"]), 3)
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 9 + 3
+    assert s.treasures == 3  # each one flung came back as a fresh Treasure
+
+
+def test_bombardment_keeps_treasures_without_a_replacer():
+    s = at_main_start(game(BOMBARDMENT, engine={**ANIMATE, **OUTLET},
+                           on_board=["Goblin Bombardment"]), 3)
+    s = apply(s, PASS)
+    assert s.treasures == 3
+    assert s.opponent_life_lost == 2 + 9
+
+
+def test_bombardment_damage_counts_toward_a_lethal_sacrifice():
+    s = at_main_start(game(BOMBARDMENT, engine={**ANIMATE, **OUTLET},
+                           on_board=["Goblin Bombardment"], win={"opponent_life_lost": 120}), 4)
+    s.opponent_life_lost = 105
+    s = apply(s, PASS)  # combat to 119, then four 3/3s flung for 4
+    assert s.win_by is not None
