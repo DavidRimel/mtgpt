@@ -182,3 +182,21 @@ def test_target_round_is_optional_and_validated():
         with pytest.raises(GoalError) as err:
             load({"archetype": "go_wide", "target_round": bad})
         assert err.value.field == "target_round"
+
+
+def test_an_alternatives_slot_drops_cards_cut_from_the_deck():
+    goal = load_goal({"archetype": "custom", "thing": {"battlefield": [["A", "Cut Card"]]},
+                      "win": {"opponent_life_lost": 1}}, deck_names=["A", "B"])
+    assert goal.thing.slots == (("A",),)
+
+
+def test_an_alternatives_slot_with_no_card_in_the_deck_is_an_error():
+    with pytest.raises(GoalError):
+        load_goal({"archetype": "custom", "thing": {"battlefield": [["Cut", "Gone"]]},
+                   "win": {"opponent_life_lost": 1}}, deck_names=["A"])
+
+
+def test_a_single_card_slot_must_be_in_the_deck():
+    with pytest.raises(GoalError):
+        load_goal({"archetype": "custom", "thing": {"battlefield": ["Gone"]},
+                   "win": {"opponent_life_lost": 1}}, deck_names=["A"])

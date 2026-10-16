@@ -87,7 +87,9 @@ it recovers from disruption (`disruption`).
    `treasure_extra` (Xorn: +N per creation) and `token_double` (Anointed
    Procession) shape the army. With a death or sacrifice payoff out, the pilot
    sacrifices every Treasure after combat when that wins. The condition
-   `{"treasures": N}` counts Treasures held. Engine names must be in the deck: a `GoalError`
+   `{"treasures": N}` counts Treasures held. In a `battlefield` condition, a
+   list of alternatives keeps only the cards the deck has (so a swap may cut
+   one); a bare card name, or a list with none in the deck, is an error. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed
    effect, so restate anything from its text you still want (a Phyrexian Arena
    override with only a `drain` no longer draws).

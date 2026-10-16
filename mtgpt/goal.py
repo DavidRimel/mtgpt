@@ -310,10 +310,25 @@ def _condition(raw, field: str, canon) -> Condition:
         if not isinstance(value, list) or not value or not all(
                 isinstance(v, str) or (isinstance(v, list) and v) for v in value):
             raise GoalError(where, "must be a non-empty list of card names or lists of alternatives")
-        slots = tuple(canon([v] if isinstance(v, str) else v, where) for v in value)
+        slots = tuple(canon([v], where) if isinstance(v, str) else _alternatives(v, where, canon)
+                      for v in value)
         names = tuple(dict.fromkeys(n for slot in slots for n in slot))
         return Condition("battlefield", names=names, slots=slots)
     raise GoalError(field, f"unknown condition {kind!r}", [kind])
+
+
+def _alternatives(names: list, where: str, canon) -> tuple[str, ...]:
+    """An any-of slot keeps the cards the deck has, so one goal file can judge
+    a version that cut some of them. A slot with none of them is an error."""
+    kept = []
+    for name in names:
+        try:
+            kept.extend(canon([name], where))
+        except GoalError:
+            continue
+    if not kept:
+        return canon(names, where)  # raises, naming every missing card
+    return tuple(kept)
 
 
 def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
