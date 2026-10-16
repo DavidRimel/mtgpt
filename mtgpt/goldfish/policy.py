@@ -7,7 +7,9 @@ turn on, the commander comes before ramp. Instant and sorcery interaction is nev
 cast; it is held and counted, and disruption spends protection when it lands.
 Interaction permanents (Equipment, Lightning Greaves, Mother of Runes) are cast,
 and protect the commander from the battlefield. An MDFC whose spell face the
-sim cannot model is kept as a land drop unless the goal names it. Because the order is
+sim cannot model is kept as a land drop unless the goal names it. With an
+extra combat on offer (Aggravated Assault, Great Train Heist), the pilot plays
+the turn out both ways and holds its mana when that wins or deals clearly more. Because the order is
 fixed, two versions of a deck played on the same seeds differ only by their
 cards, which is what makes a before/after comparison mean something.
 """
@@ -22,6 +24,9 @@ from .mana import parse_cost
 RAMP, COMMANDER, ENGINE, VALUE, OTHER = range(5)
 #: Ranks below every tier: a `hold` card cast because it wins this turn.
 _WINS_NOW = -1
+#: Damage holding mana for an extra combat must add over casting, this turn,
+#: before the pilot holds: what casting builds pays off on later turns.
+HOLD_MARGIN = 10
 #: From its curve turn on, the commander outranks ramp: ramp exists to cast the
 #: commander sooner, so spending the curve turn on ramp instead defeats it.
 _COMMANDER_ON_CURVE = -0.5
@@ -54,6 +59,9 @@ def choose(state: GameState) -> dict:
         for action in legal:
             if "cast" in action and action["cast"] in win_names and _wins_if_cast(state, action):
                 return action
+
+    if not state.looking_ahead and _hold_for_extra_combat(state, legal):
+        return {"pass": True}
 
     # Double strike for the team (Akroma's Will) is held as protection unless
     # casting it wins this round.
@@ -139,6 +147,50 @@ def _wins_if_cast(state: GameState, action: dict) -> bool:
     wins = after.checkpoints["win"] == state.turn
     state.lookahead_cache[key] = wins
     return wins
+
+
+def _extra_combat_on_offer(state: GameState) -> bool:
+    """An extra combat could be bought this turn: a permanent that offers one
+    (Aggravated Assault, Hellkite Charger) or a combat instant in hand."""
+    on_board = any(p.card is not None and (spec := state.goal.engine_for(state.cards[p.card].name))
+                   and spec.extra_combat for p in state.battlefield)
+    in_hand = any((spec := state.goal.engine_for(state.cards[i].name)) and spec.extra_combat
+                  and not state.cards[i].is_permanent for i in state.hand)
+    return on_board or in_hand
+
+
+def _hold_for_extra_combat(state: GameState, legal: list[dict]) -> bool:
+    """Play the rest of the turn both ways — casting as usual, or passing with
+    the mana up for an extra combat — and hold when holding wins the round, or
+    deals HOLD_MARGIN more damage this turn. Cached per turn and board."""
+    if not any("cast" in a for a in legal) or not _extra_combat_on_offer(state):
+        return False
+    key = ("hold", state.turn_index, available_mana(state), len(state.hand),
+           len(state.battlefield), state.lands_played)
+    if key in state.lookahead_cache:
+        return state.lookahead_cache[key]
+    cast = apply(state, choose_without_holding(state))
+    cast.looking_ahead = True
+    while not cast.over and cast.turn == state.turn:
+        apply(cast, choose(cast), in_place=True)
+    held = apply(state, {"pass": True})
+    turn = state.turn
+    held_wins = held.checkpoints["win"] == turn
+    cast_wins = cast.checkpoints["win"] == turn
+    hold = (held_wins and not cast_wins) or (not cast_wins and held.opponent_life_lost
+                                            - cast.opponent_life_lost >= HOLD_MARGIN)
+    state.lookahead_cache[key] = hold
+    return hold
+
+
+def choose_without_holding(state: GameState) -> dict:
+    """The action choose() would take if holding for an extra combat were off."""
+    was = state.looking_ahead
+    state.looking_ahead = True
+    try:
+        return choose(state)
+    finally:
+        state.looking_ahead = was
 
 
 def _hold_commander_for_kill(state: GameState, cmd: int) -> bool:

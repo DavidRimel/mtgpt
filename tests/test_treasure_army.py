@@ -417,3 +417,31 @@ def test_a_spell_override_sets_its_one_shot_draw_and_treasure():
     s = apply(s, {"cast": "Seize the Spotlight"})
     assert s.treasures == 2
     assert len(s.hand) == hand - 1 + 2
+
+
+# --- The pilot holds mana for an extra combat ----------------------------------------
+
+VANILLA = card("Big Vanilla", "Creature — Ox", "", mana_cost="{4}{R}", power=1.0, identity="R")
+
+
+def test_pilot_holds_mana_for_an_extra_combat_that_out_damages_casting():
+    from mtgpt.goldfish.policy import choose
+    s = at_main_start(game(ASSAULT, VANILLA, engine={**ANIMATE, **EXTRA},
+                           on_board=["Aggravated Assault"], hand=["Big Vanilla"],
+                           lands_in_play=5), 5)
+    assert choose(s) == PASS  # swinging twice with five 3/3s beats a 1/1
+
+
+def test_pilot_casts_normally_without_an_extra_combat_on_offer():
+    from mtgpt.goldfish.policy import choose
+    s = at_main_start(game(VANILLA, engine=ANIMATE, hand=["Big Vanilla"], lands_in_play=5), 5)
+    assert choose(s) == {"cast": "Big Vanilla"}
+
+
+def test_pilot_holds_a_combat_instant_in_hand_too():
+    from mtgpt.goldfish.policy import choose
+    engine = {**ANIMATE, "Great Train Heist": {"extra_combat": "{2}{R}{R}{R}",
+                                                "combat_treasures": True}}
+    s = at_main_start(game(HEIST, VANILLA, engine=engine, hand=["Great Train Heist", "Big Vanilla"],
+                           lands_in_play=5), 5)
+    assert choose(s) == PASS

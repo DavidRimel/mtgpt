@@ -40,6 +40,15 @@
       "note": "1-mana counter for a noncreature spell, held as an answer; the opponent's Treasures don't matter in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Ancient Copper Dragon": {
+      "status": "override",
+      "note": "d20 Treasures on combat damage (avg 10.5); flying, no haste",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure": 10
+      }
+    },
     "Anguished Unmaking": {
       "status": "parsed",
       "note": "removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -605,9 +614,13 @@
       "reviewed": "2026-10-01"
     },
     "Great Train Heist": {
-      "status": "parsed",
-      "note": "combat trick; extra combat/pump unmodeled (sim gap)",
-      "reviewed": "2026-10-16"
+      "status": "override",
+      "note": "spree untap+extra combat and Treasure-per-hit modes, bought in combat; pump mode unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "extra_combat": "{2}{R}{R}{R}",
+        "combat_treasures": true
+      }
     },
     "Green Sun's Zenith": {
       "status": "parsed",
@@ -734,10 +747,28 @@
       "note": "taps for WUBRG, which can't pay generic costs; companion clause irrelevant",
       "reviewed": "2026-10-01"
     },
+    "Jeska's Will": {
+      "status": "override",
+      "note": "R per card in an opponent's hand (est. 5) + exile 3 play this turn (est. 2 cards)",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "mana_once": 5,
+        "draw_once": 2
+      }
+    },
     "Jodah, Archmage Eternal": {
       "status": "parsed",
       "note": "alt cost WUBRG for every spell while on the battlefield",
       "reviewed": "2026-10-01"
+    },
+    "Kambal, Profiteering Mayor": {
+      "status": "override",
+      "note": "drain 1 once per batch of tokens; copying opponents' tokens unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "tokens_created",
+        "drain": 1
+      }
     },
     "Kellogg, Dangerous Mind": {
       "status": "override",
@@ -865,10 +896,11 @@
     },
     "Mirkwood Bats": {
       "status": "override",
-      "note": "drain 1 per token sacrificed; token creation half unmodeled",
+      "note": "drain 1 per token created and per token sacrificed",
       "reviewed": "2026-10-16",
       "rule": {
-        "on": "treasure_sacrificed",
+        "on": "token_created",
+        "also_on": "treasure_sacrificed",
         "drain": 1
       }
     },
@@ -965,6 +997,15 @@
       "status": "parsed",
       "note": "extra land drop; lands from the top of the library",
       "reviewed": "2026-10-01"
+    },
+    "Orcrist, Goblin-cleaver": {
+      "status": "override",
+      "note": "name Assassin: a Treasure per animated Treasure when the equipped creature connects",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "on": "attack",
+        "treasure_per_army": true
+      }
     },
     "Pact of Negation": {
       "status": "parsed",
@@ -1090,6 +1131,15 @@
       "status": "parsed",
       "note": "-1/-1 deck combo piece (with Ivy Lane Denizen: infinite squirrels); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Seize the Spotlight": {
+      "status": "override",
+      "note": "estimate two opponents choose fortune (card + Treasure each); fame steals unmodeled",
+      "reviewed": "2026-10-16",
+      "rule": {
+        "draw_once": 2,
+        "treasure_once": 2
+      }
     },
     "Seshiro the Anointed": {
       "status": "ignored",
