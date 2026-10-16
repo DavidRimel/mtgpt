@@ -1098,6 +1098,11 @@
         "treasure": 1
       }
     },
+    "Rakdos Signet": {
+      "status": "parsed",
+      "note": "net one of B/R per turn",
+      "reviewed": "2026-10-16"
+    },
     "Reckless Fireweaver": {
       "status": "override",
       "note": "1 to each opponent per artifact entering (every Treasure)",

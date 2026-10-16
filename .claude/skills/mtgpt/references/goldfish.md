@@ -108,7 +108,9 @@ it recovers from disruption (`disruption`).
    naming Assassin). `draw_once`, `treasure_once`, `mana_once` set a spell's
    one-shot effects when its text parses wrong (Seize the Spotlight). With an
    extra combat on offer, the auto pilot plays the turn out both ways and holds
-   its mana when that wins the round or deals 10+ more damage that turn. In a `battlefield` condition, a
+   its mana when that wins the round or deals 10+ more damage that turn.
+   `equip` (a number) adds an Equipment's equip cost to its casting cost, since
+   the sim treats it as equipped on arrival (Orcrist, The Reaver Cleaver). In a `battlefield` condition, a
    list of alternatives keeps only the cards the deck has (so a swap may cut
    one); a bare card name, or a list with none in the deck, is an error. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed

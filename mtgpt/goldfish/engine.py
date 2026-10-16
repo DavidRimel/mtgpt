@@ -1391,7 +1391,8 @@ def _payment_full(s: GameState, idx: int, units: list[Unit]) -> tuple[list[int] 
     would otherwise cost five or more, or could not be cast at all.
     """
     card = s.cards[idx]
-    tax = s.tax.get(idx, 0)
+    spec = s.goal.engine_for(card.name)
+    tax = s.tax.get(idx, 0) + (spec.equip if spec is not None else 0)
     in_hand = idx in s.hand
     best, best_delve = None, 0
     for cost, hand_only in [(card.mana_cost, False), *_alt_cost_options(s)]:

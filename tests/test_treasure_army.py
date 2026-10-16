@@ -10,7 +10,7 @@ so they do not attack.
 import pytest
 
 from mtgpt.goal import GoalError, load_goal
-from mtgpt.goldfish.engine import apply, evaluate, from_dict, to_dict
+from mtgpt.goldfish.engine import apply, available_mana, evaluate, from_dict, to_dict
 from mtgpt.models import ResolvedDeck
 
 from simdeck import NEVER, card, rigged
@@ -445,3 +445,16 @@ def test_pilot_holds_a_combat_instant_in_hand_too():
     s = at_main_start(game(HEIST, VANILLA, engine=engine, hand=["Great Train Heist", "Big Vanilla"],
                            lands_in_play=5), 5)
     assert choose(s) == PASS
+
+
+def test_an_equip_cost_is_paid_on_cast():
+    s = game(ORCRIST, engine={"Orcrist, Goblin-cleaver": {"on": "attack", "treasure_per_army": True,
+                                                           "equip": 3}},
+             hand=["Orcrist, Goblin-cleaver"], lands_in_play=5)
+    from mtgpt.goldfish.engine import legal_actions
+    assert {"cast": "Orcrist, Goblin-cleaver"} not in legal_actions(s)
+    s = game(ORCRIST, engine={"Orcrist, Goblin-cleaver": {"on": "attack", "treasure_per_army": True,
+                                                           "equip": 3}},
+             hand=["Orcrist, Goblin-cleaver"], lands_in_play=6)
+    s = apply(s, {"cast": "Orcrist, Goblin-cleaver"})
+    assert available_mana(s) == 0
