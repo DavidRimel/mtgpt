@@ -97,6 +97,10 @@ class Permanent:
     tapped: bool = False
     #: True for a land, including an MDFC played as its land face.
     is_land: bool = False
+    #: Cast for its blitz cost: sacrificed at the end step, draws when it dies.
+    blitzed: bool = False
+    #: Has haste on its own account: blitzed, or reanimated under Chainer.
+    haste: bool = False
 
 
 @dataclass(frozen=True)
@@ -168,6 +172,12 @@ class GameState:
     commander_damage: float = 0.0
     cast_names: list[str] = field(default_factory=list)
     commander_cast_turn: int | None = None
+    #: Casts of a commander from the command zone (Henzie's blitz discount).
+    commander_casts: int = 0
+    #: A creature was cast from the graveyard this turn (Chainer: once each turn).
+    graveyard_cast_used: bool = False
+    #: Card indexes whose once-each-turn trigger has resolved this turn.
+    once_fired: list[int] = field(default_factory=list)
     checkpoints: dict[str, int | None] = field(
         default_factory=lambda: {"commander": None, "thing": None, "win": None, "loss": None})
     win_by: str | None = None
@@ -351,7 +361,17 @@ def legal_actions(state: GameState) -> list[dict]:
                 _tutor_allowed(state, idx, i, state.cards[idx].effect.tutor, len(units) - len(plan))
                 for i in state.library):
             continue  # an X tutor that can afford nothing worth finding
+        if not _reanimation_possible(state, state.cards[idx]):
+            continue
         actions.append({"cast": state.cards[idx].name})
+    for idx in _first_of_each(state, state.hand):
+        if _blitzable(state, idx) and _payment(state, idx, units, blitz=True) is not None:
+            actions.append({"blitz": state.cards[idx].name})
+    if _graveyard_cast_open(state) and state.hand:
+        for idx in _first_of_each(state, state.graveyard):
+            if state.cards[idx].is_creature and _payment(
+                    state, idx, units, blitz=_blitzable(state, idx)) is not None:
+                actions.append({"graveyard_cast": state.cards[idx].name})
     if _has_tag(state, "sac_outlet"):
         for name in sorted({p.name for p in state.battlefield if p.is_creature}):
             actions.append({"sacrifice": name})
@@ -490,6 +510,10 @@ def apply(state: GameState, action: dict, *, in_place: bool = False) -> GameStat
         s.used.setdefault(idx, s.turn)
     elif "cast" in action:
         _cast(s, action["cast"])
+    elif "blitz" in action:
+        _cast(s, action["blitz"], blitz=True)
+    elif "graveyard_cast" in action:
+        _graveyard_cast(s, action["graveyard_cast"])
     elif "put_back" in action:
         _put_back(s, action["put_back"])
     elif "tutor" in action:
@@ -523,14 +547,18 @@ def _put_land(s: GameState, idx: int, *, tapped: bool) -> None:
             _make_treasures(s, effect.landfall_treasure)
 
 
-def _cast(s: GameState, name: str) -> None:
-    from_hand = find_card(s, name, s.hand)
-    idx = from_hand if from_hand is not None else find_card(s, name, s.command_zone)
+def _cast(s: GameState, name: str, *, blitz: bool = False, zone: list[int] | None = None) -> None:
+    from_hand = find_card(s, name, s.hand) if zone is None else None
+    if zone is None:
+        zone = s.hand if from_hand is not None else s.command_zone
+    idx = find_card(s, name, zone)
     units = _units(s)
-    plan, delved, free = _payment_full(s, idx, units)
+    plan, delved, free = _payment_full(s, idx, units, blitz=blitz)
     _spend(s, plan, units)
-    (s.hand if from_hand is not None else s.command_zone).remove(idx)
+    zone.remove(idx)
     card = s.cards[idx]
+    if card.is_commander and zone is s.command_zone:
+        s.commander_casts += 1
     del s.graveyard[:delved]  # delve exiles them
     if card.effect.discard_land:
         land = next(i for i in s.hand if s.cards[i].is_land)
@@ -542,12 +570,25 @@ def _cast(s: GameState, name: str) -> None:
     s.used.setdefault(idx, s.turn)
     if card.is_commander and s.commander_cast_turn is None:
         s.commander_cast_turn = s.turn
-    s.log.append(f"T{s.turn}: cast {name} ({len(plan)} mana)" + (" free" if free else ""))
+    s.log.append(f"T{s.turn}: {'blitz' if blitz else 'cast'} {name} ({len(plan)} mana)"
+                 + (" free" if free else ""))
     _fire(s, "spell_cast")
     if "Instant" in card.type_line or "Sorcery" in card.type_line:
         _fire(s, "instant_sorcery_cast")
     _cascades(s, card)
-    _resolve(s, idx, from_hand=from_hand is not None)
+    _resolve(s, idx, from_hand=from_hand is not None, blitz=blitz)
+
+
+def _graveyard_cast(s: GameState, name: str) -> None:
+    """Chainer: discard a card, then cast a creature from the graveyard —
+    for its blitz cost when it can be blitzed."""
+    s.graveyard_cast_used = True
+    discard = _discard_choice(s)
+    s.hand.remove(discard)
+    s.graveyard.append(discard)
+    s.log.append(f"T{s.turn}: discard {s.cards[discard].name}")
+    idx = find_card(s, name, s.graveyard)
+    _cast(s, name, blitz=_blitzable(s, idx), zone=s.graveyard)
 
 
 def _cast_free(s: GameState, idx: int) -> None:
@@ -594,18 +635,11 @@ def _cascade_once(s: GameState, mana_value: float) -> None:
         _cast_free(s, hit)
 
 
-def _resolve(s: GameState, idx: int, *, from_hand: bool = False) -> None:
+def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = False) -> None:
     card = s.cards[idx]
     effect = card.effect
     if card.is_permanent:
-        perm = Permanent(card=idx, name=card.name, power=effect.power,
-                         is_creature=card.is_creature, entered=s.turn_index,
-                         tapped=effect.enters_tapped)
-        s.battlefield.append(perm)
-        if card.is_creature:
-            _fire(s, "creature_etb", exclude=perm)
-        if "Artifact" in card.type_line:
-            _fire(s, "artifact_etb")
+        _enter(s, idx, from_hand=from_hand, blitz=blitz)
     elif effect.approach:
         if from_hand and s.cast_names.count(card.name) >= 2:
             s.alt_win = card.name
@@ -654,6 +688,62 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False) -> None:
         s.pending_tutor_source = idx
     if effect.imprint:
         _imprint(s, idx)
+    spec = s.goal.engine_for(card.name)
+    if spec is not None and spec.on is None:
+        _graveyard_effects(s, spec)
+
+
+def _enter(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = False,
+           tapped: bool = False) -> Permanent:
+    """A permanent enters: cast, or returned from the graveyard."""
+    card = s.cards[idx]
+    haste = blitz or (card.is_creature and not from_hand
+                      and any(spec.reanimated_haste for _, spec in _board_specs(s)))
+    perm = Permanent(card=idx, name=card.name, power=card.effect.power,
+                     is_creature=card.is_creature, entered=s.turn_index,
+                     tapped=tapped or card.effect.enters_tapped, blitzed=blitz, haste=haste)
+    s.battlefield.append(perm)
+    if card.is_creature:
+        _fire(s, "creature_etb", exclude=perm, subject=perm)
+    if "Artifact" in card.type_line:
+        _fire(s, "artifact_etb")
+    _fire(s, "self_etb", only=perm, subject=perm)
+    return perm
+
+
+def _graveyard_effects(s: GameState, spec, source: Permanent | None = None,
+                       dying: Permanent | None = None) -> None:
+    """The graveyard and land parts of an engine spec, on its trigger or on
+    resolution: sacrifice, reanimate, mass reanimate, regrow, land search.
+    `source` is the permanent whose trigger this is; `dying`, the creature
+    whose death or sacrifice triggered it."""
+    if spec.sac_cost:
+        _kill(s, [p for p in _sac_fodder(s) if p is not source][:spec.sac_cost], sacrificed=True)
+    if spec.reanimate:
+        below = None
+        if spec.reanimate_lesser:
+            if dying is None or dying.card is None:
+                return
+            below = s.cards[dying.card].mana_value
+        own = source.card if source is not None else None
+        for idx in [i for i in _reanimate_targets(s, below) if i != own][:spec.reanimate]:
+            _reanimate(s, idx)
+    if spec.mass_reanimate:
+        # Both return only what was in the graveyard before the sacrifice;
+        # Bringer spares itself.
+        returning = [i for i in s.graveyard if s.cards[i].is_creature]
+        for i in returning:
+            s.graveyard.remove(i)
+        _kill(s, [p for p in s.battlefield if p.is_creature and p is not source], sacrificed=True)
+        for i in returning:
+            s.log.append(f"T{s.turn}: return {s.cards[i].name} from the graveyard")
+            _enter(s, i)
+    if spec.regrow:
+        for idx in sorted(s.graveyard, key=lambda i: (-s.cards[i].mana_value, s.cards[i].name))[:spec.regrow]:
+            s.graveyard.remove(idx)
+            s.hand.append(idx)
+    for _ in range(spec.lands):
+        _fetch_land(s, to_battlefield=True, tapped=True, types=spec.land_types or "basic")
 
 
 def _imprint(s: GameState, mox: int) -> None:
@@ -766,7 +856,7 @@ def _tutor(s: GameState, name: str | None) -> None:
 def _sacrifice(s: GameState, name: str) -> None:
     perm = next(p for p in s.battlefield if p.is_creature and p.name == name)
     s.log.append(f"T{s.turn}: sacrifice {name}")
-    _kill(s, [perm])
+    _kill(s, [perm], sacrificed=True)
 
 
 def _fetch_land(s: GameState, *, to_battlefield: bool, tapped: bool, types: str = "basic") -> None:
@@ -827,10 +917,12 @@ def _put_back(s: GameState, name: str) -> None:
     s.log.append(f"T{s.turn}: put {name} on top of the library")
 
 
-def _kill(s: GameState, perms: list[Permanent]) -> None:
+def _kill(s: GameState, perms: list[Permanent], *, sacrificed: bool = False) -> None:
     """Move permanents to the graveyard (a commander to the command zone, with
     tax), then fire one creature_dies per creature. Payoffs dying in the same
-    event still see it, as Blood Artist does."""
+    event still see it, as Blood Artist does. A blitzed creature draws as it
+    dies; a creature's own death trigger fires; a sacrifice fires
+    creature_sacrificed."""
     for perm in perms:
         s.battlefield.remove(perm)
         if perm.card is None:
@@ -842,17 +934,38 @@ def _kill(s: GameState, perms: list[Permanent]) -> None:
             s.graveyard.append(perm.card)
     for perm in perms:
         if perm.is_creature:
-            _fire(s, "creature_dies", also=perms)
+            if perm.blitzed:
+                _draw(s, 1)
+            _fire(s, "self_dies", only=perm, subject=perm)
+            _fire(s, "creature_dies", also=perms, subject=perm)
+            if sacrificed:
+                _fire(s, "creature_sacrificed", also=perms, subject=perm)
 
 
 def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
-          also: list[Permanent] = ()) -> None:
-    watchers = [p for p in list(s.battlefield) + list(also)
-                if p is not exclude and p.card is not None]
+          also: list[Permanent] = (), only: Permanent | None = None,
+          subject: Permanent | None = None) -> None:
+    """Resolve every engine trigger on `event`. `only` limits it to one
+    permanent's own trigger (self_etb, self_dies); `subject` is the creature
+    entering, dying or sacrificed."""
+    if only is not None:
+        watchers = [only] if only.card is not None else []
+    else:
+        watchers = [p for p in list(s.battlefield) + list(also)
+                    if p is not exclude and p.card is not None]
     for perm in watchers:
         spec = s.goal.engine_for(s.cards[perm.card].name)
         if spec is None or event not in (spec.on, spec.also_on):
             continue
+        if spec.min_power and (subject is None or subject.power < spec.min_power):
+            continue
+        if spec.once_per_turn:
+            if perm.card in s.once_fired:
+                continue
+            if spec.reanimate_lesser and not _reanimate_targets(
+                    s, s.cards[subject.card].mana_value if subject is not None and subject.card is not None else 0):
+                continue  # nothing to return: the once-a-turn use is not spent
+            s.once_fired.append(perm.card)
         if s.triggers_this_turn >= TRIGGER_CAP:
             if s.triggers_this_turn == TRIGGER_CAP:
                 s.log.append(f"T{s.turn}: trigger cap ({TRIGGER_CAP}) reached; stopped firing")
@@ -868,10 +981,11 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
             token = Permanent(card=None, name="Token", power=spec.token_power,
                               is_creature=True, entered=s.turn_index)
             s.battlefield.append(token)
-            _fire(s, "creature_etb", exclude=token)
+            _fire(s, "creature_etb", exclude=token, subject=token)
             _fire(s, "token_created")
         if spec.tokens:
             _fire(s, "tokens_created")
+        _graveyard_effects(s, spec, source=perm, dying=subject)
 
 
 # --- Turn structure --------------------------------------------------------
@@ -946,6 +1060,8 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
     s.double_strike = False
     s.combat_treasures = False
     s.triggers_this_turn = 0
+    s.graveyard_cast_used = False
+    s.once_fired = []
     s.spent_this_turn = dict.fromkeys(_SPEND_CATEGORIES, 0)
     if not extra and s.turn_index > 1:
         _opponents_draws(s)
@@ -1137,6 +1253,10 @@ def _answer_in_hand(s: GameState, kind: str) -> int | None:
 
 def _end_turn(s: GameState) -> None:
     _combat(s)
+    blitzed = [p for p in s.battlefield if p.blitzed]
+    if blitzed and not s.over:
+        s.log.append(f"T{s.turn}: end step, sacrifice " + ", ".join(p.name for p in blitzed))
+        _kill(s, blitzed, sacrificed=True)
     available = sum(s.spent_this_turn.values()) + sum(1 for u in _units(s) if u.kind != "treasure")
     if s.commander_cast_turn is None:
         for key in _SPEND_CATEGORIES:
@@ -1210,25 +1330,29 @@ def _combat(s: GameState) -> None:
         _fling_replaced_treasures(s)
 
 
-def _extra_combat_source(s: GameState, attackers: list[Permanent]) -> tuple[str, int | None] | None:
-    """The cheapest payable extra combat on offer, as (cost, hand index): a
+def _extra_combat_source(s: GameState, attackers: list[Permanent]) -> tuple[str, int | None, int | None] | None:
+    """The cheapest payable extra combat on offer, as (cost, hand index, card
+    index of the permanent offering it): a
     permanent's repeatable one (index None), or an instant from hand (Great
     Train Heist). A creature offers one only while attacking (Hellkite Charger)."""
-    sources = [(spec.extra_combat, None) for perm, spec in _board_specs(s)
-               if spec.extra_combat and (not perm.is_creature or perm in attackers)]
+    sources = [(spec.extra_combat, None, perm.card) for perm, spec in _board_specs(s)
+               if spec.extra_combat and (not perm.is_creature or perm in attackers)
+               and not (spec.once_per_turn and perm.card in s.once_fired)]
     for idx in s.hand:
         spec = s.goal.engine_for(s.cards[idx].name)
         if spec is not None and spec.extra_combat and not s.cards[idx].is_permanent:
-            sources.append((spec.extra_combat, idx))
+            sources.append((spec.extra_combat, idx, None))
     units = _units(s)
     payable = [src for src in sources if plan_payment(units, *parse_cost(src[0])) is not None]
     return min(payable, key=lambda src: (parse_cost(src[0])[0] + len(parse_cost(src[0])[1]),
                                          src[1] is not None), default=None)
 
 
-def _pay_extra_combat(s: GameState, source: tuple[str, int | None]) -> None:
+def _pay_extra_combat(s: GameState, source: tuple[str, int | None, int | None]) -> None:
     """Pay, untap, and begin a new combat: Vihaan animates every Treasure held."""
-    cost, idx = source
+    cost, idx, offered_by = source
+    if offered_by is not None and s.goal.engine_for(s.cards[offered_by].name).once_per_turn:
+        s.once_fired.append(offered_by)
     units = _units(s)
     _spend(s, plan_payment(units, *parse_cost(cost)), units)
     if idx is not None:
@@ -1245,7 +1369,7 @@ def _pay_extra_combat(s: GameState, source: tuple[str, int | None]) -> None:
     s.log.append(f"T{s.turn}: extra combat" + (f" ({s.cards[idx].name})" if idx is not None else ""))
 
 
-def _extra_combat_worth_it(s: GameState, source: tuple[str, int | None]) -> bool:
+def _extra_combat_worth_it(s: GameState, source: tuple[str, int | None, int | None]) -> bool:
     """Try it on a copy: worth it when it wins, or deals more than the
     Treasures it costs would deal attacking next turn."""
     trial = copy.deepcopy(s, {id(s.cards): s.cards, id(s.goal): s.goal})
@@ -1376,11 +1500,12 @@ def _treasure_mana(s: GameState) -> int:
     return max([1] + [spec.treasure_mana for _, spec in _board_specs(s)])
 
 
-def _payment(s: GameState, idx: int, units: list[Unit]) -> list[int] | None:
-    return _payment_full(s, idx, units)[0]
+def _payment(s: GameState, idx: int, units: list[Unit], *, blitz: bool = False) -> list[int] | None:
+    return _payment_full(s, idx, units, blitz=blitz)[0]
 
 
-def _payment_full(s: GameState, idx: int, units: list[Unit]) -> tuple[list[int] | None, int, int]:
+def _payment_full(s: GameState, idx: int, units: list[Unit], *,
+                  blitz: bool = False) -> tuple[list[int] | None, int, int]:
     """The cheapest payable plan, with how many graveyard cards it delves and
     whether it uses a free cast.
 
@@ -1388,11 +1513,16 @@ def _payment_full(s: GameState, idx: int, units: list[Unit]) -> tuple[list[int] 
     offers (Jodah's WUBRG; Omniscience's {0}, from hand only); tax applies to
     each, delve pays generic from the graveyard, and a tie goes to the card's
     own cost. One with the Multiverse's free cast is saved for a spell that
-    would otherwise cost five or more, or could not be cast at all.
+    would otherwise cost five or more, or could not be cast at all. A blitz
+    cost is the card's mana cost, less Henzie's discount, and no alternative.
     """
     card = s.cards[idx]
     spec = s.goal.engine_for(card.name)
     tax = s.tax.get(idx, 0) + (spec.equip if spec is not None else 0)
+    if blitz:
+        generic, pips = parse_cost(card.mana_cost)
+        generic = max(0, generic + tax - _blitz_discount(s))
+        return plan_payment(units, generic, pips), 0, 0
     in_hand = idx in s.hand
     best, best_delve = None, 0
     for cost, hand_only in [(card.mana_cost, False), *_alt_cost_options(s)]:
@@ -1549,11 +1679,86 @@ def _has_haste(s: GameState, perm: Permanent) -> bool:
     """Another permanent grants outlaws haste and this creature is an outlaw."""
     if perm.card is None:
         return False
-    if s.cards[perm.card].effect.haste:
+    if s.cards[perm.card].effect.haste or perm.haste:
+        return True
+    if perm.is_creature and any((spec := s.goal.engine_for(s.cards[i].name)) and spec.graveyard_haste
+                                for i in s.graveyard):
         return True
     subtypes = s.cards[perm.card].type_line.partition("—")[2].split()
     return any(t in _OUTLAWS for t in subtypes) and any(
         spec.haste_outlaws and other is not perm for other, spec in _board_specs(s))
+
+
+# --- Blitz and the graveyard -------------------------------------------------
+
+
+def _blitz_enablers(s: GameState) -> list:
+    return [spec for _, spec in _board_specs(s) if spec.blitz_min_mv]
+
+
+def _blitzable(s: GameState, idx: int) -> bool:
+    """A creature spell a blitz enabler on the battlefield lets you blitz."""
+    card = s.cards[idx]
+    return card.is_creature and any(card.mana_value >= spec.blitz_min_mv
+                                    for spec in _blitz_enablers(s))
+
+
+def _blitz_discount(s: GameState) -> int:
+    """Henzie: {1} less per cast of your commander from the command zone."""
+    return s.commander_casts if any(spec.blitz_discount for spec in _blitz_enablers(s)) else 0
+
+
+def _graveyard_cast_open(s: GameState) -> bool:
+    return not s.graveyard_cast_used and any(spec.graveyard_cast for _, spec in _board_specs(s))
+
+
+def _discard_choice(s: GameState) -> int:
+    """The card Chainer discards: the biggest creature (a reanimation target),
+    else a land past the second, else the cheapest card."""
+    creatures = [i for i in s.hand if s.cards[i].is_creature]
+    if creatures:
+        return max(creatures, key=lambda i: (s.cards[i].mana_value, s.cards[i].name))
+    lands = [i for i in s.hand if s.cards[i].is_land]
+    if len(lands) > 2:
+        return lands[0]
+    return min(s.hand, key=lambda i: (s.cards[i].mana_value, s.cards[i].name))
+
+
+def _reanimate_targets(s: GameState, below: float | None = None) -> list[int]:
+    """Creature cards in your graveyard, the biggest first; `below` keeps only
+    those of lesser mana value."""
+    targets = [i for i in s.graveyard if s.cards[i].is_creature
+               and (below is None or s.cards[i].mana_value < below)]
+    return sorted(targets, key=lambda i: (-s.cards[i].mana_value, -s.cards[i].effect.power,
+                                          s.cards[i].name))
+
+
+def _reanimate(s: GameState, idx: int) -> None:
+    s.graveyard.remove(idx)
+    s.log.append(f"T{s.turn}: return {s.cards[idx].name} from the graveyard")
+    _enter(s, idx)
+
+
+def _sac_fodder(s: GameState) -> list[Permanent]:
+    """Your creatures a sacrifice cost takes, least valuable first: tokens,
+    then blitzed creatures (they die tonight anyway), then the smallest.
+    Never the commander."""
+    fodder = [p for p in s.battlefield if p.is_creature
+              and not (p.card is not None and s.cards[p.card].is_commander)]
+    return sorted(fodder, key=lambda p: (p.card is not None, not p.blitzed, p.power, p.name))
+
+
+def _reanimation_possible(s: GameState, card: CardInfo) -> bool:
+    """A reanimation spell is cast only with something to return, and a
+    sacrifice cost only with something to pay it."""
+    spec = s.goal.engine_for(card.name)
+    if spec is None or spec.on is not None:
+        return True
+    if spec.sac_cost and len(_sac_fodder(s)) < spec.sac_cost:
+        return False
+    if spec.reanimate or spec.mass_reanimate == "living_death":
+        return bool(_reanimate_targets(s))
+    return True
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -1695,6 +1900,9 @@ def to_dict(s: GameState) -> dict:
         "commander_damage": s.commander_damage,
         "cast_names": list(s.cast_names),
         "commander_cast_turn": s.commander_cast_turn,
+        "commander_casts": s.commander_casts,
+        "graveyard_cast_used": s.graveyard_cast_used,
+        "once_fired": list(s.once_fired),
         "checkpoints": dict(s.checkpoints),
         "win_by": s.win_by,
         "mulligans": s.mulligans,
@@ -1778,6 +1986,9 @@ def _from_dict(data: dict) -> GameState:
     plain["army_spent"] = data.get("army_spent", 0)
     plain["double_strike"] = data.get("double_strike", False)
     plain["combat_treasures"] = data.get("combat_treasures", False)
+    plain["commander_casts"] = data.get("commander_casts", 0)
+    plain["graveyard_cast_used"] = data.get("graveyard_cast_used", False)
+    plain["once_fired"] = data.get("once_fired", [])
     return GameState(
         cards=cards, goal=goal, goal_raw=data["goal"], turn_cap=data["turn_cap"],
         disruption=data["disruption"], rng=_load_rng(data["rng"]),

@@ -40,6 +40,15 @@
       "note": "1-mana counter for a noncreature spell, held as an answer; the opponent's Treasures don't matter in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Ancient Brass Dragon": {
+      "status": "override",
+      "note": "approx: combat hit d20 -> about two creatures from graveyard",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "attack",
+        "reanimate": 2
+      }
+    },
     "Ancient Copper Dragon": {
       "status": "override",
       "note": "d20 Treasures on combat damage (avg 10.5); flying, no haste",
@@ -49,10 +58,26 @@
         "treasure": 10
       }
     },
+    "Anger": {
+      "status": "override",
+      "note": "in graveyard (with a Mountain): creatures have haste",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "graveyard_haste": true
+      }
+    },
     "Anguished Unmaking": {
       "status": "parsed",
       "note": "removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Animate Dead": {
+      "status": "override",
+      "note": "best creature from graveyard to battlefield (-1/-0 ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "reanimate": 1
+      }
     },
     "Anointed Procession": {
       "status": "override",
@@ -82,6 +107,17 @@
       "note": "one mana of any commander color",
       "reviewed": "2026-10-01"
     },
+    "Archon of Cruelty": {
+      "status": "override",
+      "note": "ETB/attack: draw 1, target opponent loses 3",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "attack",
+        "draw": 1,
+        "damage": 3
+      }
+    },
     "Assassin's Trophy": {
       "status": "parsed",
       "note": "removal held",
@@ -91,6 +127,25 @@
       "status": "parsed",
       "note": "removal held",
       "reviewed": "2026-10-01"
+    },
+    "Atsushi, the Blazing Sky": {
+      "status": "override",
+      "note": "dies: three Treasures (the mode the sim can use)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_dies",
+        "treasure": 3
+      }
+    },
+    "Avenger of Zendikar": {
+      "status": "override",
+      "note": "approx: a plant per land (~7), grown to 1 power by landfall",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "tokens": 7,
+        "token_power": 1
+      }
     },
     "Baleful Strix": {
       "status": "parsed",
@@ -195,6 +250,15 @@
       "note": "MDFC: fight removal or G land",
       "reviewed": "2026-10-01"
     },
+    "Bringer of the Last Gift": {
+      "status": "override",
+      "note": "ETB: bury others, return graveyard creatures already there",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "mass_reanimate": "bringer"
+      }
+    },
     "Cankerbloom": {
       "status": "parsed",
       "note": "artifact/enchantment removal held",
@@ -221,6 +285,15 @@
       "status": "parsed",
       "note": "removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Chainer, Nightmare Adept": {
+      "status": "override",
+      "note": "discard: cast a creature from graveyard once/turn; non-hand creatures gain haste",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "graveyard_cast": true,
+        "reanimated_haste": true
+      }
     },
     "Channeler Initiate": {
       "status": "parsed",
@@ -303,6 +376,14 @@
       "status": "parsed",
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Craterhoof Behemoth": {
+      "status": "override",
+      "note": "approx: ETB +X/+X as anthem 5 (blitzed: that turn only); haste kept",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 5
+      }
     },
     "Crime Novelist": {
       "status": "override",
@@ -421,10 +502,25 @@
       "note": "best 2 of the top 7, with delve",
       "reviewed": "2026-10-01"
     },
+    "Disciple of Bolas": {
+      "status": "override",
+      "note": "approx: sac the least valuable creature, draw 3",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "sac_cost": 1,
+        "draw": 3
+      }
+    },
     "Dovin's Veto": {
       "status": "parsed",
       "note": "uncounterable counter for a noncreature spell; held as an answer",
       "reviewed": "2026-10-01"
+    },
+    "Druid of Purification": {
+      "status": "parsed",
+      "note": "removal of opponents' artifacts/enchantments; counted as held sweeper",
+      "reviewed": "2026-10-25"
     },
     "Dryad of the Ilysian Grove": {
       "status": "parsed",
@@ -456,6 +552,14 @@
       "note": "finds 3 monocolored cards; opponents shuffle back the best one; the other two are cast free",
       "reviewed": "2026-10-01"
     },
+    "End-Raze Forerunners": {
+      "status": "override",
+      "note": "ETB +2/+2 team as anthem 2 (blitzed: that turn only); haste kept",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 2
+      }
+    },
     "Enduring Vitality": {
       "status": "parsed",
       "note": "creatures tap for any color; modeled as 1 mana (underestimate)",
@@ -470,6 +574,24 @@
       "status": "parsed",
       "note": "draws the library, puts one back; auto pilot casts it only when the round wins",
       "reviewed": "2026-10-01"
+    },
+    "Etali, Primal Conqueror // Etali, Primal Sickness": {
+      "status": "override",
+      "note": "approx: free casts off library tops as one card of value",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "draw": 1
+      }
+    },
+    "Etali, Primal Storm": {
+      "status": "override",
+      "note": "approx: attack exiles tops and casts them free, as one card",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "attack",
+        "draw": 1
+      }
     },
     "Evolution Sage": {
       "status": "ignored",
@@ -494,6 +616,11 @@
         "on": "creature_dies",
         "drain": 1
       }
+    },
+    "Farseek": {
+      "status": "parsed",
+      "note": "fetches a Swamp/Mountain-typed land tapped (finds shocks, duals, triomes)",
+      "reviewed": "2026-10-25"
     },
     "Feed the Swarm": {
       "status": "parsed",
@@ -555,6 +682,16 @@
       "note": "poison via deathtouch combat; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Garruk's Uprising": {
+      "status": "override",
+      "note": "draw on power-4+ creature ETB; trample irrelevant (unblocked combat)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "creature_etb",
+        "draw": 1,
+        "min_power": 4
+      }
+    },
     "Generous Gift": {
       "status": "parsed",
       "note": "held removal",
@@ -578,6 +715,16 @@
       "status": "parsed",
       "note": "top 5: permanents onto the battlefield, the rest into hand",
       "reviewed": "2026-10-01"
+    },
+    "Giant Adephage": {
+      "status": "override",
+      "note": "combat hit: token copy (7 power), attacks from next turn",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "attack",
+        "tokens": 1,
+        "token_power": 7
+      }
     },
     "Goblin Bombardment": {
       "status": "override",
@@ -612,6 +759,25 @@
       "status": "parsed",
       "note": "mana rock, B/G (filter)",
       "reviewed": "2026-10-01"
+    },
+    "Goreclaw, Terror of Qal Sisma": {
+      "status": "override",
+      "note": "approx: attack +1/+1 to power-4+ as anthem 1; the {2} cost reduction is NOT modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 1
+      }
+    },
+    "Grave Titan": {
+      "status": "override",
+      "note": "ETB and attack: two 2/2 Zombies",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "attack",
+        "tokens": 2,
+        "token_power": 2
+      }
     },
     "Great Train Heist": {
       "status": "override",
@@ -670,6 +836,15 @@
         "extra_combat": "{5}{R}{R}"
       }
     },
+    "Henzie \"Toolbox\" Torre": {
+      "status": "override",
+      "note": "MV4+ creature spells have blitz; {1} less per commander cast from command zone",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "blitz_min_mv": 4,
+        "blitz_discount": true
+      }
+    },
     "Heroic Intervention": {
       "status": "parsed",
       "note": "protection that survives a wipe",
@@ -723,6 +898,21 @@
       "note": "removal on opponents' creatures",
       "reviewed": "2026-10-01"
     },
+    "Industrial Advancement": {
+      "status": "override",
+      "note": "approx: end-step sac -> creature off the top as one card; the dig to battlefield is NOT modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "creature_sacrificed",
+        "draw": 1,
+        "once_per_turn": true
+      }
+    },
+    "Infernal Grasp": {
+      "status": "parsed",
+      "note": "held spot removal",
+      "reviewed": "2026-10-25"
+    },
     "Insurrection": {
       "status": "ignored",
       "note": "steals opponents' creatures; nothing to steal in a goldfish (the goal can still count casting it as a win)",
@@ -761,6 +951,23 @@
       "note": "alt cost WUBRG for every spell while on the battlefield",
       "reviewed": "2026-10-01"
     },
+    "Junji, the Midnight Sky": {
+      "status": "override",
+      "note": "dies: reanimate the best creature (non-Dragon restriction ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_dies",
+        "reanimate": 1
+      }
+    },
+    "Kamahl, Heart of Krosa": {
+      "status": "override",
+      "note": "beginning of combat +3/+3 team",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 3
+      }
+    },
     "Kambal, Profiteering Mayor": {
       "status": "override",
       "note": "drain 1 once per batch of tokens; copying opponents' tokens unmodeled",
@@ -768,6 +975,15 @@
       "rule": {
         "on": "tokens_created",
         "drain": 1
+      }
+    },
+    "Karlach, Fury of Avernus": {
+      "status": "override",
+      "note": "while attacking: one free extra combat each turn (first strike ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "extra_combat": "{0}",
+        "once_per_turn": true
       }
     },
     "Kellogg, Dangerous Mind": {
@@ -784,6 +1000,12 @@
       "note": "MDFC: fight removal or G land",
       "reviewed": "2026-10-01"
     },
+    "Kogla, the Titan Ape": {
+      "status": "override",
+      "note": "body only: fight/artifact removal hits opponents; its indestructible needs a Human, so it does not guard Henzie",
+      "reviewed": "2026-10-25",
+      "rule": {}
+    },
     "Leyline of Mutation": {
       "status": "parsed",
       "note": "begins on the battlefield from the opening hand; alt cost WUBRG",
@@ -793,6 +1015,14 @@
       "status": "parsed",
       "note": "protection permanent: stops commander removal while on the battlefield",
       "reviewed": "2026-10-01"
+    },
+    "Living Death": {
+      "status": "override",
+      "note": "graveyard creatures back, board buried",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "mass_reanimate": "living_death"
+      }
     },
     "Llanowar Elves": {
       "status": "parsed",
@@ -880,6 +1110,11 @@
       "note": "wither + draw on opponents' creature deaths",
       "reviewed": "2026-10-01"
     },
+    "Massacre Wurm": {
+      "status": "ignored",
+      "note": "sweeps opponents' creatures; 6/5 body",
+      "reviewed": "2026-10-25"
+    },
     "Mayhem Devil": {
       "status": "override",
       "note": "1 damage per permanent sacrificed; Treasure sacs are the bulk",
@@ -919,6 +1154,15 @@
       "rule": {
         "on": "upkeep",
         "treasure": 1
+      }
+    },
+    "Moraug, Fury of Akoum": {
+      "status": "override",
+      "note": "approx: one land drop -> one extra combat; +1/+0 per attack not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "extra_combat": "{0}",
+        "once_per_turn": true
       }
     },
     "Morbid Opportunist": {
@@ -973,6 +1217,16 @@
       "status": "parsed",
       "note": "-1/-1 combo payoff (drain 1 each opponent per counter placement); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Ojer Kaslem, Deepest Growth // Temple of Cultivation": {
+      "status": "override",
+      "note": "approx: combat hit puts a land onto the battlefield; creature from the reveal and dies->transform-to-land not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "attack",
+        "lands": 1,
+        "land_types": "land"
+      }
     },
     "Olivia, Opulent Outlaw": {
       "status": "override",
@@ -1033,6 +1287,14 @@
       "note": "held removal",
       "reviewed": "2026-10-16"
     },
+    "Pathbreaker Ibex": {
+      "status": "override",
+      "note": "approx: attack +X/+X (X = greatest power) as anthem 5",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 5
+      }
+    },
     "Persist": {
       "status": "parsed",
       "note": "reanimation; not modeled",
@@ -1076,6 +1338,21 @@
       "note": "opponents sacrifice creatures; reanimation needs creatures in graveyards, which a goldfish rarely has",
       "reviewed": "2026-10-01"
     },
+    "Primaris Eliminator": {
+      "status": "parsed",
+      "note": "removal body",
+      "reviewed": "2026-10-25"
+    },
+    "Primeval Herald": {
+      "status": "override",
+      "note": "ETB and attack: basic land tapped (attack fires once per combat)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "attack",
+        "lands": 1
+      }
+    },
     "Professional Face-Breaker": {
       "status": "override",
       "note": "Treasure on combat damage (unblocked goldfish: each attack); impulse-draw unmodeled",
@@ -1090,6 +1367,14 @@
       "note": "instant creature/artifact removal; held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Pyrewood Gearhulk": {
+      "status": "override",
+      "note": "ETB +2/+2 team as anthem 2 (blitzed: that turn only)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 2
+      }
+    },
     "Ragavan, Nimble Pilferer": {
       "status": "override",
       "note": "Treasure on combat damage; exile-cast and dash unmodeled",
@@ -1103,6 +1388,28 @@
       "status": "parsed",
       "note": "net one of B/R per turn",
       "reviewed": "2026-10-16"
+    },
+    "Rampant Rejuvenator": {
+      "status": "override",
+      "note": "dies: basics equal to power (2/2 + two counters = 4); sim puts them in tapped",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_dies",
+        "lands": 4
+      }
+    },
+    "Ravenous Chupacabra": {
+      "status": "parsed",
+      "note": "removal body; held removal counts as interaction",
+      "reviewed": "2026-10-25"
+    },
+    "Reanimate": {
+      "status": "override",
+      "note": "best creature from graveyard to battlefield (life loss ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "reanimate": 1
+      }
     },
     "Reckless Fireweaver": {
       "status": "override",
@@ -1128,6 +1435,27 @@
       "note": "draw 4 and an extra turn; its destroy mode has no target",
       "reviewed": "2026-10-01"
     },
+    "Riveteers Ascendancy": {
+      "status": "override",
+      "note": "sacrifice -> lesser-MV creature back, once each turn",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "creature_sacrificed",
+        "reanimate": 1,
+        "reanimate_lesser": true,
+        "once_per_turn": true
+      }
+    },
+    "Roxanne, Starfall Savant": {
+      "status": "override",
+      "note": "approx: ETB/attack Meteorite as a Treasure (real one is a lasting rock + 2 dmg); mana doubling not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "attack",
+        "treasure": 1
+      }
+    },
     "Ruinous Ultimatum": {
       "status": "parsed",
       "note": "one-sided sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -1137,6 +1465,16 @@
       "status": "parsed",
       "note": "-1/-1 deck combo piece (with Ivy Lane Denizen: infinite squirrels); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Seedguide Ash": {
+      "status": "override",
+      "note": "dies: 3 Forest-typed lands tapped",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_dies",
+        "lands": 3,
+        "land_types": "forest"
+      }
     },
     "Seize the Spotlight": {
       "status": "override",
@@ -1194,6 +1532,11 @@
       "status": "parsed",
       "note": "taps for {C}{C}",
       "reviewed": "2026-10-01"
+    },
+    "Solemn Simulacrum": {
+      "status": "parsed",
+      "note": "ETB basic tapped; its die-draw is modeled as an ETB draw (same value when blitzed)",
+      "reviewed": "2026-10-25"
     },
     "Solve the Equation": {
       "status": "parsed",
@@ -1339,6 +1682,14 @@
       "note": "fetches a Forest-typed land (duals, triomes) untapped",
       "reviewed": "2026-10-01"
     },
+    "Thunderfoot Baloth": {
+      "status": "override",
+      "note": "with commander out: +2/+2 to others (own +2 not modeled)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "anthem": 2
+      }
+    },
     "Time Stretch": {
       "status": "parsed",
       "note": "two extra turns",
@@ -1353,6 +1704,15 @@
       "status": "parsed",
       "note": "enters tapped; taps for WUBRG",
       "reviewed": "2026-10-01"
+    },
+    "Timeless Witness": {
+      "status": "override",
+      "note": "ETB: best graveyard card to hand; eternalize not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "regrow": 1
+      }
     },
     "Tireless Provisioner": {
       "status": "parsed",
@@ -1388,6 +1748,18 @@
       "note": "tutor: any card, to the top; life loss not tracked",
       "reviewed": "2026-10-01"
     },
+    "Vaultborn Tyrant": {
+      "status": "override",
+      "note": "draw on power-4+ ETB (itself too); hard-cast as a lasting engine; death token copy not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "creature_etb",
+        "also_on": "self_etb",
+        "draw": 1,
+        "min_power": 4,
+        "keep": true
+      }
+    },
     "Vengeful Bloodwitch": {
       "status": "override",
       "note": "drain on your creature deaths; targets one opponent (over-counted as each)",
@@ -1395,6 +1767,15 @@
       "rule": {
         "on": "creature_dies",
         "drain": 1
+      }
+    },
+    "Victimize": {
+      "status": "override",
+      "note": "sacrifice a creature, return two (tapped, ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "reanimate": 2,
+        "sac_cost": 1
       }
     },
     "Vihaan, Goldwaker": {

@@ -24,6 +24,7 @@ ARCHETYPES = ("voltron", "go_wide", "aristocrats", "spellslinger", "combo", "big
 TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
+    "self_etb", "self_dies", "creature_sacrificed",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -56,13 +57,19 @@ ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
-                    "equip")
+                    "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
+                    "min_power")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
 _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine",
                      "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
-                     "treasure_per_army")
+                     "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
+                     "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep")
+#: What a mass reanimation does: Living Death returns the graveyard's creatures
+#: and buries the board; Bringer of the Last Gift does the same, sparing itself.
+#: Neither returns the creatures it buries.
+MASS_REANIMATE = ("living_death", "bringer")
 
 
 class GoalError(MtgptError):
@@ -155,6 +162,41 @@ class EngineSpec:
     draw_once: int = 0
     treasure_once: int = 0
     mana_once: int = 0
+    #: Creature spells of this mana value or more may be cast for their blitz
+    #: cost while this permanent is out (Henzie "Toolbox" Torre: 4).
+    blitz_min_mv: int = 0
+    #: Blitz costs {1} less per cast of your commander from the command zone.
+    blitz_discount: bool = False
+    #: Return this many creature cards from your graveyard to the battlefield,
+    #: the biggest first: on the trigger, or on resolution with no `on`.
+    reanimate: int = 0
+    #: Only creature cards of lesser mana value than the one sacrificed
+    #: (Riveteers Ascendancy).
+    reanimate_lesser: bool = False
+    #: Sacrifice this many of your other creatures first (Victimize).
+    sac_cost: int = 0
+    #: "living_death" or "bringer" (see MASS_REANIMATE).
+    mass_reanimate: str | None = None
+    #: Put this many lands from your library onto the battlefield tapped, of
+    #: `land_types` ("forest"; "" for basics) (Seedguide Ash).
+    lands: int = 0
+    land_types: str = ""
+    #: Return this many cards from your graveyard to your hand (Timeless Witness).
+    regrow: int = 0
+    #: The trigger resolves only once each turn (Morbid Opportunist); an
+    #: `extra_combat` is bought only once each turn (Karlach).
+    once_per_turn: bool = False
+    #: A creature_etb trigger fires only for creatures of this power or more
+    #: (Garruk's Uprising: 4).
+    min_power: int = 0
+    #: Creatures that enter without being cast from hand have haste (Chainer).
+    reanimated_haste: bool = False
+    #: In your graveyard, your creatures have haste (Anger).
+    graveyard_haste: bool = False
+    #: Once each turn, discard a card to cast a creature from your graveyard (Chainer).
+    graveyard_cast: bool = False
+    #: The pilot hard-casts this creature rather than blitz it: it is worth keeping.
+    keep: bool = False
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -402,12 +444,20 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         if alt_cost is not None and not (isinstance(alt_cost, str) and _MANA_COST.fullmatch(alt_cost)):
             raise GoalError(f"{where}.alt_cost", "must be a mana cost in symbols, e.g. \"{W}{U}{B}{R}{G}\"",
                             [alt_cost])
+        mass_reanimate = spec.get("mass_reanimate")
+        if mass_reanimate is not None and mass_reanimate not in MASS_REANIMATE:
+            raise GoalError(f"{where}.mass_reanimate",
+                            f"{mass_reanimate!r} is not one of {', '.join(MASS_REANIMATE)}", [mass_reanimate])
+        land_types = spec.get("land_types", "")
+        if not isinstance(land_types, str):
+            raise GoalError(f"{where}.land_types", "must be land types, e.g. \"forest\"", [land_types])
         mana_colors = _mana_colors(spec.get("mana_colors", ""), f"{where}.mana_colors")
         if ints["mana"] and not mana_colors:
             raise GoalError(f"{where}.mana_colors", "`mana` needs the colors it makes, e.g. \"WUBRG\"")
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
-            extra_combat=extra_combat, also_on=also_on,
+            extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
+            land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools,
         )))

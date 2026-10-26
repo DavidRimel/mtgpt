@@ -110,7 +110,31 @@ it recovers from disruption (`disruption`).
    extra combat on offer, the auto pilot plays the turn out both ways and holds
    its mana when that wins the round or deals 10+ more damage that turn.
    `equip` (a number) adds an Equipment's equip cost to its casting cost, since
-   the sim treats it as equipped on arrival (Orcrist, The Reaver Cleaver). In a `battlefield` condition, a
+   the sim treats it as equipped on arrival (Orcrist, The Reaver Cleaver).
+   **Blitz and reanimation** (Henzie "Toolbox" Torre): `blitz_min_mv` (4) on
+   a permanent offers `{"blitz": "<name>"}` for creature spells of that mana
+   value or more while it is out: haste, sacrificed at the end step, a card
+   when it dies (any death). `blitz_discount` takes {1} off per commander cast
+   from the command zone. The pilot blitzes unless the creature is `keep`.
+   Events `self_etb` and `self_dies` fire only for the card itself (Grave
+   Titan's tokens, Seedguide Ash's `lands: 3, land_types: "forest"`);
+   `creature_sacrificed` fires per creature sacrificed (blitz end step, sac
+   outlets). `reanimate: N` returns your graveyard's biggest creatures — on the
+   trigger, or on resolution with no `on` (Reanimate); `reanimate_lesser`
+   limits it below the sacrificed creature's mana value (Riveteers Ascendancy);
+   `sac_cost` sacrifices your least valuable other creatures first (Victimize).
+   `mass_reanimate` is `"living_death"` (the graveyard's creatures back, the
+   board buried) or `"bringer"` (the same, sparing itself); either is cast
+   only when the graveyard holds more power than the board. `regrow: N`
+   returns cards to hand (Timeless Witness). `once_per_turn` limits a trigger
+   (Morbid Opportunist) or an `extra_combat` (Karlach: `"{0}"`) to once a
+   turn. `min_power` limits a `creature_etb` trigger to creatures of that
+   power or more (Garruk's Uprising: 4).
+   `reanimated_haste` (Chainer) gives haste to creatures that enter not cast
+   from hand; `graveyard_haste` (Anger) gives your creatures haste from the
+   graveyard; `graveyard_cast` (Chainer) offers `{"graveyard_cast": "<name>"}`
+   once a turn, discarding a card (the biggest creature first), blitzed when
+   it can be. A reanimation spell is offered only with a target. In a `battlefield` condition, a
    list of alternatives keeps only the cards the deck has (so a swap may cut
    one); a bare card name, or a list with none in the deck, is an error. Engine names must be in the deck: a `GoalError`
    names the field and value at fault. An override replaces the card's parsed

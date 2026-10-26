@@ -71,24 +71,56 @@ def choose(state: GameState) -> dict:
                     and _wins_if_cast(state, action):
                 return action
 
+    # A creature that can be blitzed is blitzed — haste, a swing, a card when it
+    # dies — unless the goal marks it worth keeping.
+    blitzable = {a["blitz"] for a in legal if "blitz" in a}
     options = []
     for action in legal:
-        if "cast" not in action:
+        kind = next((k for k in _CASTS if k in action), None)
+        if kind is None:
             continue
-        idx = _castable_index(state, action["cast"])
+        name = action[kind]
+        idx = (find_card(state, name, state.graveyard) if kind == "graveyard_cast"
+               else _castable_index(state, name))
+        keep = _keep(state, idx)
+        if (kind == "cast" and name in blitzable and not keep) or (kind == "blitz" and keep):
+            continue
         if state.cards[idx].is_commander and _hold_commander_for_kill(state, idx):
+            continue
+        if not _mass_reanimate_worth_it(state, idx):
             continue
         rank = tier(state, idx)
         if rank == "hold":
             # A look-ahead never nests another: inside one, held cards stay held.
             if not state.looking_ahead and _wins_if_cast(state, action):
-                options.append((_WINS_NOW, 0.0, action["cast"], action))
+                options.append((_WINS_NOW, 0.0, name, kind, action))
             continue
         if rank is not None:
-            options.append((rank, state.cards[idx].mana_value, action["cast"], action))
+            options.append((rank, state.cards[idx].mana_value, name, kind, action))
     if options:
         return min(options)[-1]
     return {"pass": True}
+
+
+#: Actions that cast a card.
+_CASTS = ("cast", "blitz", "graveyard_cast")
+
+
+def _keep(state: GameState, idx: int) -> bool:
+    spec = state.goal.engine_for(state.cards[idx].name)
+    return spec is not None and spec.keep
+
+
+def _mass_reanimate_worth_it(state: GameState, idx: int) -> bool:
+    """Living Death and Bringer of the Last Gift bury the board for the
+    graveyard's creatures: cast one only when the graveyard holds more power
+    than the board."""
+    spec = state.goal.engine_for(state.cards[idx].name)
+    if spec is None or not spec.mass_reanimate:
+        return True
+    returning = sum(state.cards[i].effect.power for i in state.graveyard if state.cards[i].is_creature)
+    buried = sum(p.power for p in state.battlefield if p.is_creature)
+    return returning > buried
 
 
 def tier(state: GameState, idx: int):
@@ -136,7 +168,7 @@ def _wins_if_cast(state: GameState, action: dict) -> bool:
     the turn and any extra turns it brings — and report whether the round
     ends in a win. Cached per turn and board, since choose() asks again after
     every action while the card stays castable."""
-    key = (state.turn_index, action["cast"], available_mana(state), len(state.hand),
+    key = (state.turn_index, next(iter(action.values())), available_mana(state), len(state.hand),
            len(state.battlefield), state.lands_played)
     if key in state.lookahead_cache:
         return state.lookahead_cache[key]
