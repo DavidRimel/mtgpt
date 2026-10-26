@@ -698,8 +698,8 @@ def _enter(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = Fal
     """A permanent enters: cast, or returned from the graveyard. Bringer of the
     Last Gift triggers only if it was cast."""
     card = s.cards[idx]
-    haste = blitz or (card.is_creature and not from_hand
-                      and any(spec.reanimated_haste for _, spec in _board_specs(s)))
+    haste = blitz or (card.is_creature and any(
+        spec.etb_haste or (spec.reanimated_haste and not from_hand) for _, spec in _board_specs(s)))
     perm = Permanent(card=idx, name=card.name, power=card.effect.power,
                      is_creature=card.is_creature, entered=s.turn_index,
                      tapped=tapped or card.effect.enters_tapped, blitzed=blitz, haste=haste)
@@ -720,6 +720,10 @@ def _graveyard_effects(s: GameState, spec, source: Permanent | None = None,
     resolution: sacrifice, reanimate, mass reanimate, regrow, land search.
     `source` is the permanent whose trigger this is; `dying`, the creature
     whose death or sacrifice triggered it."""
+    if spec.mill:
+        milled = s.library[:spec.mill]
+        del s.library[:spec.mill]
+        s.graveyard.extend(milled)
     if spec.sac_cost:
         _kill(s, [p for p in _sac_fodder(s) if p is not source][:spec.sac_cost], sacrificed=True)
     if spec.reanimate:
@@ -1763,7 +1767,7 @@ def _reanimation_possible(s: GameState, card: CardInfo) -> bool:
         return True
     if spec.sac_cost and len(_sac_fodder(s)) < spec.sac_cost:
         return False
-    if spec.reanimate or spec.mass_reanimate == "living_death":
+    if (spec.reanimate or spec.mass_reanimate == "living_death") and not spec.mill:
         return bool(_reanimate_targets(s))
     return True
 

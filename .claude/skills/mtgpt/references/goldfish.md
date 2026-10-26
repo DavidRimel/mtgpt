@@ -131,7 +131,8 @@ it recovers from disruption (`disruption`).
    turn. `min_power` limits a `creature_etb` trigger to creatures of that
    power or more (Garruk's Uprising: 4).
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast
-   from hand; `graveyard_haste` (Anger) gives your creatures haste from the
+   from hand; `etb_haste` (Enduring Courage) to every other creature that
+   enters; `mill: N` mills before reanimating (Incarnation Technique); `graveyard_haste` (Anger) gives your creatures haste from the
    graveyard; `graveyard_cast` (Chainer) offers `{"graveyard_cast": "<name>"}`
    once a turn, discarding a card (the biggest creature first), blitzed when
    it can be. A reanimation spell is offered only with a target. In a `battlefield` condition, a

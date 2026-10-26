@@ -432,3 +432,29 @@ def test_bringer_does_nothing_when_it_is_not_cast():
     to_graveyard(s, "Bringer Beast")
     s = apply(s, {"cast": "Reanimate Spell"})
     assert board(s) == ["Blitz Boss", "Bringer Beast", "Small Bear"]
+
+
+def test_etb_haste_lets_a_hard_cast_creature_attack_at_once():
+    s = game(OGRE, ANGER, hand=["Big Ogre"], lands_in_play=4, on_board=["Anger Spirit"],
+             engine={"Anger Spirit": {"etb_haste": True}})
+    s = apply(s, {"cast": "Big Ogre"})
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2 + 2 + 4
+    assert "Big Ogre" in board(s)  # cast, not blitzed: it stays
+
+
+def test_a_reanimation_that_mills_first_is_offered_with_an_empty_graveyard():
+    s = game(REANIMATE, hand=["Reanimate Spell"], lands_in_play=1,
+             engine={"Reanimate Spell": {"mill": 5, "reanimate": 1}})
+    assert {"cast": "Reanimate Spell"} in legal_actions(s)
+
+
+def test_mill_then_reanimate_returns_a_milled_creature():
+    s = game(REANIMATE, TITAN, hand=["Reanimate Spell"], lands_in_play=1,
+             engine={"Reanimate Spell": {"mill": 5, "reanimate": 1}})
+    titan = find_card(s, "Big Titan", s.library)
+    s.library.remove(titan)
+    s.library.insert(0, titan)
+    s = apply(s, {"cast": "Reanimate Spell"})
+    assert "Big Titan" in board(s)
+    assert len(s.graveyard) == 4 + 1  # four milled lands and the spell

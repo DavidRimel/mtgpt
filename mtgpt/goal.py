@@ -58,14 +58,14 @@ _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "da
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
-                    "min_power")
+                    "min_power", "mill")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
 _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine",
                      "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
-                     "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep")
+                     "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
 #: and buries the board; Bringer of the Last Gift does the same, sparing itself.
 #: Neither returns the creatures it buries.
@@ -191,6 +191,10 @@ class EngineSpec:
     min_power: int = 0
     #: Creatures that enter without being cast from hand have haste (Chainer).
     reanimated_haste: bool = False
+    #: Other creatures that enter have haste (Enduring Courage, Surrak and Goreclaw).
+    etb_haste: bool = False
+    #: Mill this many cards first, before any reanimation (Incarnation Technique).
+    mill: int = 0
     #: In your graveyard, your creatures have haste (Anger).
     graveyard_haste: bool = False
     #: Once each turn, discard a card to cast a creature from your graveyard (Chainer).

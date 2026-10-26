@@ -51,8 +51,8 @@
     },
     "Ancient Copper Dragon": {
       "status": "override",
-      "note": "d20 Treasures on combat damage (avg 10.5); flying, no haste",
-      "reviewed": "2026-10-16",
+      "note": "combat hit d20 Treasures, ~10",
+      "reviewed": "2026-10-25",
       "rule": {
         "on": "attack",
         "treasure": 10
@@ -123,6 +123,12 @@
       "note": "removal held",
       "reviewed": "2026-10-01"
     },
+    "Atarka, World Render": {
+      "status": "override",
+      "note": "body only: Dragon double strike not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {}
+    },
     "Atomize": {
       "status": "parsed",
       "note": "removal held",
@@ -146,6 +152,11 @@
         "tokens": 7,
         "token_power": 1
       }
+    },
+    "Balefire Dragon": {
+      "status": "ignored",
+      "note": "combat-damage wipe hits opponents' creatures; flying body",
+      "reviewed": "2026-10-25"
     },
     "Baleful Strix": {
       "status": "parsed",
@@ -186,6 +197,12 @@
       "note": "dork, any color",
       "reviewed": "2026-10-01"
     },
+    "Birthing Ritual": {
+      "status": "override",
+      "note": "end-step sac-to-dig not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {}
+    },
     "Black Market Connections": {
       "status": "override",
       "note": "each turn: Treasure + a card (life cost unmodeled)",
@@ -225,6 +242,15 @@
       "note": "held sweeper",
       "reviewed": "2026-10-16"
     },
+    "Bloodthirster": {
+      "status": "override",
+      "note": "OVERSTATED: extra combat untaps everyone in the sim, real card untaps only itself",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "extra_combat": "{0}",
+        "once_per_turn": true
+      }
+    },
     "Bloom Tender": {
       "status": "parsed",
       "note": "one mana per color among your permanents",
@@ -244,6 +270,15 @@
       "status": "parsed",
       "note": "Treasure per land",
       "reviewed": "2026-10-16"
+    },
+    "Breach the Multiverse": {
+      "status": "override",
+      "note": "mill 10 then return yours + ~1 opponent creature as 2",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "mill": 10,
+        "reanimate": 2
+      }
     },
     "Bridgeworks Battle // Tanglespan Bridgeworks": {
       "status": "parsed",
@@ -285,6 +320,11 @@
       "status": "parsed",
       "note": "removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Cavern-Hoard Dragon": {
+      "status": "parsed",
+      "note": "haste flier; Treasure per opponent artifact unknowable",
+      "reviewed": "2026-10-25"
     },
     "Chainer, Nightmare Adept": {
       "status": "override",
@@ -560,6 +600,14 @@
         "anthem": 2
       }
     },
+    "Enduring Courage": {
+      "status": "override",
+      "note": "other creatures entering gain haste (+2/+0 not modeled); returns as an enchantment on death (not modeled)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "etb_haste": true
+      }
+    },
     "Enduring Vitality": {
       "status": "parsed",
       "note": "creatures tap for any color; modeled as 1 mana (underestimate)",
@@ -597,6 +645,14 @@
       "status": "ignored",
       "note": "landfall proliferate: a snake per countered creature with Hapatra; not modeled",
       "reviewed": "2026-10-02"
+    },
+    "Evolutionary Leap": {
+      "status": "override",
+      "note": "sac outlet; dig for a creature not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "sac_outlet": true
+      }
     },
     "Expropriate": {
       "status": "parsed",
@@ -716,6 +772,12 @@
       "note": "top 5: permanents onto the battlefield, the rest into hand",
       "reviewed": "2026-10-01"
     },
+    "Ghalta, Stampede Tyrant": {
+      "status": "override",
+      "note": "body only: putting creatures from hand onto the battlefield not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {}
+    },
     "Giant Adephage": {
       "status": "override",
       "note": "combat hit: token copy (7 power), attacks from next turn",
@@ -788,6 +850,14 @@
         "combat_treasures": true
       }
     },
+    "Greater Good": {
+      "status": "override",
+      "note": "sac outlet; draw-power-discard-3 not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "sac_outlet": true
+      }
+    },
     "Green Sun's Zenith": {
       "status": "parsed",
       "note": "X tutor: green creature of MV X or less onto the battlefield; shuffles itself back",
@@ -845,6 +915,11 @@
         "blitz_discount": true
       }
     },
+    "Herd Heirloom": {
+      "status": "parsed",
+      "note": "creature-only mana rock; trample/draw grant not modeled",
+      "reviewed": "2026-10-25"
+    },
     "Heroic Intervention": {
       "status": "parsed",
       "note": "protection that survives a wipe",
@@ -857,6 +932,16 @@
       "rule": {
         "on": "attack",
         "drain": 1
+      }
+    },
+    "Hornet Queen": {
+      "status": "override",
+      "note": "four 1/1 fliers on ETB",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "tokens": 4,
+        "token_power": 1
       }
     },
     "Host of the Hereafter": {
@@ -892,6 +977,15 @@
       "status": "parsed",
       "note": "one-sided sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Incarnation Technique": {
+      "status": "override",
+      "note": "mill 5 then reanimate the best (demonstrate ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "mill": 5,
+        "reanimate": 1
+      }
     },
     "Incremental Blight": {
       "status": "ignored",
@@ -976,6 +1070,11 @@
         "on": "tokens_created",
         "drain": 1
       }
+    },
+    "Kardur, Doomscourge": {
+      "status": "ignored",
+      "note": "goads opponents; drains on attacking-creature deaths between opponents",
+      "reviewed": "2026-10-25"
     },
     "Karlach, Fury of Avernus": {
       "status": "override",
@@ -1179,6 +1278,16 @@
       "note": "one mana of any color; needs a land to discard",
       "reviewed": "2026-10-01"
     },
+    "Myr Battlesphere": {
+      "status": "override",
+      "note": "four Myr on ETB; attack pump not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "tokens": 4,
+        "token_power": 1
+      }
+    },
     "Mystic Confluence": {
       "status": "parsed",
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish; draw modes not used",
@@ -1212,6 +1321,11 @@
       "status": "parsed",
       "note": "-1/-1 combo piece; its combo win is modeled by the deck's goal battlefield conditions (token per -1/-1 counter)",
       "reviewed": "2026-10-01"
+    },
+    "Noxious Gearhulk": {
+      "status": "ignored",
+      "note": "kills an opponent's creature; menace body",
+      "reviewed": "2026-10-25"
     },
     "Obelisk Spider": {
       "status": "parsed",
@@ -1333,6 +1447,15 @@
         "drain": 1
       }
     },
+    "Port Razer": {
+      "status": "override",
+      "note": "combat hit: untap all, one extra combat (can do up to two vs 3 opponents)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "extra_combat": "{0}",
+        "once_per_turn": true
+      }
+    },
     "Portal to Phyrexia": {
       "status": "ignored",
       "note": "opponents sacrifice creatures; reanimation needs creatures in graveyards, which a goldfish rarely has",
@@ -1430,6 +1553,14 @@
       "note": "MDFC: indestructible protection or land",
       "reviewed": "2026-10-01"
     },
+    "Rise of the Dark Realms": {
+      "status": "override",
+      "note": "every creature card in your graveyard back (opponents' ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "reanimate": 20
+      }
+    },
     "Rise of the Eldrazi": {
       "status": "parsed",
       "note": "draw 4 and an extra turn; its destroy mode has no target",
@@ -1460,6 +1591,15 @@
       "status": "parsed",
       "note": "one-sided sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Scourge of the Throne": {
+      "status": "override",
+      "note": "dethrone extra combat once per turn",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "extra_combat": "{0}",
+        "once_per_turn": true
+      }
     },
     "Scurry Oak": {
       "status": "parsed",
@@ -1567,6 +1707,15 @@
       "status": "parsed",
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Surrak and Goreclaw": {
+      "status": "override",
+      "note": "nontoken creatures entering gain haste; +1/+1 counter approximated as anthem 1; trample irrelevant",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "etb_haste": true,
+        "anthem": 1
+      }
     },
     "Susurian Voidborn": {
       "status": "override",
@@ -1682,6 +1831,17 @@
       "note": "fetches a Forest-typed land (duals, triomes) untapped",
       "reviewed": "2026-10-01"
     },
+    "Threefold Thunderhulk": {
+      "status": "override",
+      "note": "Gnomes equal to power (7) on ETB and attack",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "attack",
+        "tokens": 7,
+        "token_power": 1
+      }
+    },
     "Thunderfoot Baloth": {
       "status": "override",
       "note": "with commander out: +2/+2 to others (own +2 not modeled)",
@@ -1742,6 +1902,16 @@
       "status": "parsed",
       "note": "protection/removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Utvara Hellkite": {
+      "status": "override",
+      "note": "a 6/6 flier per attack (itself; more dragons not modeled)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "attack",
+        "tokens": 1,
+        "token_power": 6
+      }
     },
     "Vampiric Tutor": {
       "status": "parsed",
@@ -1831,6 +2001,16 @@
       "status": "parsed",
       "note": "creature tutor to the top of library",
       "reviewed": "2026-10-01"
+    },
+    "Wurmcoil Engine": {
+      "status": "override",
+      "note": "two 3/3s on death",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_dies",
+        "tokens": 2,
+        "token_power": 3
+      }
     },
     "Xorn": {
       "status": "override",
