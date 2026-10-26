@@ -412,3 +412,23 @@ def test_a_sacrifice_cost_on_a_creature_takes_another_creature():
     s = apply(s, {"blitz": "Big Drake"})
     assert "Big Drake" in board(s)
     assert "Small Bear" in names(s, s.graveyard)
+
+
+def test_a_reanimation_whose_first_target_moves_the_graveyard_still_resolves():
+    s = game(VICTIMIZE, TITAN, DRAKE, OGRE, BEAR, hand=["Victimize Spell"], lands_in_play=3,
+             on_board=["Small Bear"],
+             engine={"Victimize Spell": {"reanimate": 2, "sac_cost": 1},
+                     "Big Titan": {"on": "self_etb", "reanimate": 1}})
+    to_graveyard(s, "Big Titan", "Big Drake", "Big Ogre")
+    s = apply(s, {"cast": "Victimize Spell"})  # the Titan's trigger takes the Drake first
+    assert {"Big Titan", "Big Drake", "Big Ogre"} <= set(board(s))
+
+
+def test_bringer_does_nothing_when_it_is_not_cast():
+    s = game(REANIMATE, BRINGER, BEAR, hand=["Reanimate Spell"], lands_in_play=1,
+             on_board=["Small Bear"],
+             engine={"Reanimate Spell": {"reanimate": 1},
+                     "Bringer Beast": {"on": "self_etb", "mass_reanimate": "bringer"}})
+    to_graveyard(s, "Bringer Beast")
+    s = apply(s, {"cast": "Reanimate Spell"})
+    assert board(s) == ["Blitz Boss", "Bringer Beast", "Small Bear"]

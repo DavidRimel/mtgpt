@@ -639,7 +639,7 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
     card = s.cards[idx]
     effect = card.effect
     if card.is_permanent:
-        _enter(s, idx, from_hand=from_hand, blitz=blitz)
+        _enter(s, idx, from_hand=from_hand, blitz=blitz, cast=True)
     elif effect.approach:
         if from_hand and s.cast_names.count(card.name) >= 2:
             s.alt_win = card.name
@@ -694,8 +694,9 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
 
 
 def _enter(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = False,
-           tapped: bool = False) -> Permanent:
-    """A permanent enters: cast, or returned from the graveyard."""
+           tapped: bool = False, cast: bool = False) -> Permanent:
+    """A permanent enters: cast, or returned from the graveyard. Bringer of the
+    Last Gift triggers only if it was cast."""
     card = s.cards[idx]
     haste = blitz or (card.is_creature and not from_hand
                       and any(spec.reanimated_haste for _, spec in _board_specs(s)))
@@ -707,7 +708,9 @@ def _enter(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = Fal
         _fire(s, "creature_etb", exclude=perm, subject=perm)
     if "Artifact" in card.type_line:
         _fire(s, "artifact_etb")
-    _fire(s, "self_etb", only=perm, subject=perm)
+    spec = s.goal.engine_for(card.name)
+    if cast or spec is None or spec.mass_reanimate != "bringer":
+        _fire(s, "self_etb", only=perm, subject=perm)
     return perm
 
 
@@ -726,8 +729,12 @@ def _graveyard_effects(s: GameState, spec, source: Permanent | None = None,
                 return
             below = s.cards[dying.card].mana_value
         own = source.card if source is not None else None
-        for idx in [i for i in _reanimate_targets(s, below) if i != own][:spec.reanimate]:
-            _reanimate(s, idx)
+        # One at a time: a returned creature's own trigger may take the next.
+        for _ in range(spec.reanimate):
+            targets = [i for i in _reanimate_targets(s, below) if i != own]
+            if not targets:
+                break
+            _reanimate(s, targets[0])
     if spec.mass_reanimate:
         # Both return only what was in the graveyard before the sacrifice;
         # Bringer spares itself.
