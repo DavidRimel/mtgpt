@@ -12,6 +12,16 @@
       "reviewed": "2026-10-16",
       "rule": {}
     },
+    "Aerid Konstrari": {
+      "status": "override",
+      "note": "approx: Heartwood rock on ETB and death as a Treasure each",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "self_dies",
+        "treasure": 1
+      }
+    },
     "Agadeem's Awakening // Agadeem, the Undercrypt": {
       "status": "parsed",
       "note": "MDFC: mass reanimation or B land; recursion not modeled",
@@ -256,6 +266,17 @@
       "note": "one mana per color among your permanents",
       "reviewed": "2026-10-01"
     },
+    "Blossoming Tortoise": {
+      "status": "override",
+      "note": "approx: ETB/attack mill 3, a land onto the battlefield tapped (from the library, not the graveyard)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "also_on": "attack",
+        "mill": 3,
+        "lands": 1
+      }
+    },
     "Blowfly Infestation": {
       "status": "parsed",
       "note": "-1/-1 combo piece (counter moves on each death with a counter); win modeled by goal battlefield conditions",
@@ -468,6 +489,15 @@
       "note": "removal/sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Damage Control Crew": {
+      "status": "override",
+      "note": "ETB: return the best MV4+ card to hand (artifact exile mode hits opponents)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "regrow": 1
+      }
+    },
     "Dawnhand Dissident": {
       "status": "ignored",
       "note": "tap + blight 1: surveil 1 each turn (a Hapatra snake each turn); snakes and surveil not modeled",
@@ -482,6 +512,11 @@
       "status": "parsed",
       "note": "free removal with a commander out; held as an answer",
       "reviewed": "2026-10-01"
+    },
+    "Deadpool, Trading Card": {
+      "status": "ignored",
+      "note": "text swap is situational",
+      "reviewed": "2026-10-25"
     },
     "Deathrite Shaman": {
       "status": "parsed",
@@ -733,6 +768,11 @@
       "note": "free counterspell held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Fyndhorn Elves": {
+      "status": "parsed",
+      "note": "dork, G",
+      "reviewed": "2026-10-25"
+    },
     "Fynn, the Fangbearer": {
       "status": "ignored",
       "note": "poison via deathtouch combat; no combat model for tokens",
@@ -883,6 +923,20 @@
       "note": "tutor: any card; life loss not tracked",
       "reviewed": "2026-10-01"
     },
+    "Gruul Signet": {
+      "status": "parsed",
+      "note": "mana rock, R/G (filter)",
+      "reviewed": "2026-10-25"
+    },
+    "Gwenom, Remorseless": {
+      "status": "override",
+      "note": "approx: play from library top on attack as one card",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "attack",
+        "draw": 1
+      }
+    },
     "Hapatra, Vizier of Poisons": {
       "status": "parsed",
       "note": "commander; snake-on-counter combo piece (goal battlefield condition); combat counter not modeled",
@@ -986,6 +1040,11 @@
         "mill": 5,
         "reanimate": 1
       }
+    },
+    "Incinerator of the Guilty": {
+      "status": "ignored",
+      "note": "combat-damage sweep hits opponents' creatures; flying trample body",
+      "reviewed": "2026-10-25"
     },
     "Incremental Blight": {
       "status": "ignored",
@@ -1123,6 +1182,11 @@
         "mass_reanimate": "living_death"
       }
     },
+    "Lizard, Connors's Curse": {
+      "status": "ignored",
+      "note": "turns an opponent's creature into a vanilla 4/4",
+      "reviewed": "2026-10-25"
+    },
     "Llanowar Elves": {
       "status": "parsed",
       "note": "dork, G",
@@ -1228,6 +1292,11 @@
       "note": "counters only mana value 1; held as a counterspell (a weak answer to a win attempt)",
       "reviewed": "2026-10-01"
     },
+    "Mind Stone": {
+      "status": "parsed",
+      "note": "colorless rock; sac-to-draw not modeled",
+      "reviewed": "2026-10-25"
+    },
     "Mirkwood Bats": {
       "status": "override",
       "note": "drain 1 per token created and per token sacrificed",
@@ -1278,6 +1347,11 @@
       "note": "one mana of any color; needs a land to discard",
       "reviewed": "2026-10-01"
     },
+    "Myojin of Night's Reach": {
+      "status": "ignored",
+      "note": "makes opponents discard hands",
+      "reviewed": "2026-10-25"
+    },
     "Myr Battlesphere": {
       "status": "override",
       "note": "four Myr on ETB; attack pump not modeled",
@@ -1312,6 +1386,11 @@
       "note": "fetches a Forest-typed land (duals, triomes) untapped",
       "reviewed": "2026-10-01"
     },
+    "Necron Deathmark": {
+      "status": "parsed",
+      "note": "flash removal body",
+      "reviewed": "2026-10-25"
+    },
     "Necroskitter": {
       "status": "ignored",
       "note": "steals opponents' creatures that die with -1/-1 counters",
@@ -1325,6 +1404,11 @@
     "Noxious Gearhulk": {
       "status": "ignored",
       "note": "kills an opponent's creature; menace body",
+      "reviewed": "2026-10-25"
+    },
+    "Noxious Revival": {
+      "status": "ignored",
+      "note": "graveyard card to library top; no goldfish value modeled",
       "reviewed": "2026-10-25"
     },
     "Obelisk Spider": {
@@ -1376,6 +1460,11 @@
         "equip": 3
       }
     },
+    "Ornithopter of Paradise": {
+      "status": "parsed",
+      "note": "flying dork, any color",
+      "reviewed": "2026-10-25"
+    },
     "Pact of Negation": {
       "status": "parsed",
       "note": "free counterspell; once spent, pay {3}{U}{U} next upkeep or lose",
@@ -1423,6 +1512,15 @@
       "status": "parsed",
       "note": "one extra card each upkeep; life loss not tracked",
       "reviewed": "2026-10-01"
+    },
+    "Phyrexian Delver": {
+      "status": "override",
+      "note": "ETB: reanimate the best creature (life loss ignored)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "on": "self_etb",
+        "reanimate": 1
+      }
     },
     "Pitiless Plunderer": {
       "status": "override",
@@ -1643,6 +1741,12 @@
       "note": "opponents can't cast this turn: held as an answer to a win attempt",
       "reviewed": "2026-10-01"
     },
+    "Simian Spirit Guide": {
+      "status": "override",
+      "note": "exile for R: one-time free mana not modeled",
+      "reviewed": "2026-10-25",
+      "rule": {}
+    },
     "Sinister Gnarlbark": {
       "status": "parsed",
       "note": "draws a card each end step; its blight 1 (a -1/-1 counter on your creature) makes a Hapatra snake each turn, not modeled",
@@ -1687,6 +1791,11 @@
       "status": "ignored",
       "note": "ETB -1/-1 on each creature; combo starter",
       "reviewed": "2026-10-01"
+    },
+    "Sowing Mycospawn": {
+      "status": "parsed",
+      "note": "cast trigger fetches any land; kicker exile hits opponents",
+      "reviewed": "2026-10-25"
     },
     "Spitting Dilophosaurus": {
       "status": "ignored",
@@ -1761,6 +1870,11 @@
       "note": "mana rock",
       "reviewed": "2026-10-16"
     },
+    "Talisman of Impulse": {
+      "status": "parsed",
+      "note": "mana rock, R/G/C",
+      "reviewed": "2026-10-25"
+    },
     "Talisman of Indulgence": {
       "status": "parsed",
       "note": "mana rock",
@@ -1806,6 +1920,15 @@
       "rule": {
         "on": "creature_dies",
         "drain": 1
+      }
+    },
+    "The Notary Hobbits": {
+      "status": "override",
+      "note": "enters with two token copies: three Halflings tap for C each",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "mana": 3,
+        "mana_colors": "C"
       }
     },
     "The Reaver Cleaver": {
@@ -1903,6 +2026,15 @@
       "note": "protection/removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Utopia Sprawl": {
+      "status": "override",
+      "note": "aura on a Forest: +1 mana of a chosen color per turn (assumes a Forest-typed land)",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "mana": 1,
+        "mana_colors": "BRG"
+      }
+    },
     "Utvara Hellkite": {
       "status": "override",
       "note": "a 6/6 flier per attack (itself; more dragons not modeled)",
@@ -1982,6 +2114,11 @@
       "note": "sac outlet for treasure; one treasure modeled",
       "reviewed": "2026-10-01"
     },
+    "Wasteland Raider": {
+      "status": "ignored",
+      "note": "edict for every player; squad copies not modeled",
+      "reviewed": "2026-10-25"
+    },
     "Wickerbough Elder": {
       "status": "parsed",
       "note": "artifact/enchantment removal held",
@@ -1991,6 +2128,20 @@
       "status": "ignored",
       "note": "sac-for-land ramp; sacrifice not modeled",
       "reviewed": "2026-10-01"
+    },
+    "Wild Growth": {
+      "status": "override",
+      "note": "aura on a land: +G per turn",
+      "reviewed": "2026-10-25",
+      "rule": {
+        "mana": 1,
+        "mana_colors": "G"
+      }
+    },
+    "Will of the Abzan": {
+      "status": "ignored",
+      "note": "opponents sacrifice / you reanimate under commander — reanimation mode not modeled",
+      "reviewed": "2026-10-25"
     },
     "Wood Elves": {
       "status": "parsed",
