@@ -147,6 +147,9 @@ it recovers from disruption (`disruption`).
    on a swing that already won. Within a priority tier the pilot casts
    cheapest first, unless the tier cannot all be paid for this turn: then it
    casts the most expensive card first and fills in with the rest.
+   With an `opponent_win` rule, from the round before `from_turn` the last
+   answer to a win attempt in hand is not spent on disruption (commander
+   removal, a wipe): losing the commander beats losing the game.
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast

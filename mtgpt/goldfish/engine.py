@@ -1279,12 +1279,25 @@ def _answer_in_hand(s: GameState, kind: str) -> int | None:
     def keeps_win_answer(idx):
         return bool(s.cards[idx].effect.held & {"removal", "sweeper", "counterspell"})
 
+    rule = s.goal.opponent_win
+    win_kinds = set()
+    if rule is not None:
+        win_kinds = ({"removal", "sweeper"} if "removal" in rule.answers else set()) | (
+            {"counterspell"} if "counterspell" in rule.answers else set())
+    win_answers = [idx for idx in s.hand if s.cards[idx].effect.held & win_kinds]
+    # With a win attempt possible next round, the last answer to it is kept for it.
+    threat_near = rule is not None and s.turn >= rule.from_turn - 1
+
+    def spendable(idx):
+        return not (threat_near and idx in win_answers and len(win_answers) == 1)
+
     protection = [idx for idx in s.hand if "protection" in s.cards[idx].effect.held
-                  and (kind == "commander_removal" or s.cards[idx].effect.wipe_proof)]
+                  and (kind == "commander_removal" or s.cards[idx].effect.wipe_proof)
+                  and spendable(idx)]
     if protection:
         return min(protection, key=keeps_win_answer)
     for idx in s.hand:
-        if "counterspell" in s.cards[idx].effect.held:
+        if "counterspell" in s.cards[idx].effect.held and spendable(idx):
             return idx
     return None
 

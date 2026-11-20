@@ -30,13 +30,16 @@ NAMOR_ENGINE = {"Sea Prince": {"on": "noncreature_cast", "tokens_per_blue_pip": 
                                "token_type": "Merfolk", "power_per_type": "Merfolk"}}
 
 
-def game(*spells, engine=None, commander_out=True, opponent_win=None, win=NEVER, **kw):
+def game(*spells, engine=None, commander_out=True, opponent_win=None, win=NEVER,
+         disruption=None, **kw):
     deck = ResolvedDeck(commanders=(NAMOR,),
                         cards=tuple((1, s) for s in spells) + ((99 - len(spells), ISLAND),))
     goal = {"archetype": "custom", "thing": "commander", "win": win,
             "engine": {**NAMOR_ENGINE, **(engine or {})}}
     if opponent_win:
         goal["opponent_win"] = opponent_win
+    if disruption:
+        goal["disruption"] = disruption
     return rigged(source=deck, land=ISLAND.name, goal=goal, commander_out=commander_out, **kw)
 
 
@@ -198,3 +201,30 @@ def test_an_optional_draw_stops_before_the_library_runs_low():
     del s.library[16:]
     s = apply(s, PASS)
     assert len(s.library) == 15 - 1  # one optional draw down to the floor, then next turn's draw
+
+
+COUNTER_TWO = card("Fish Counter Two", "Instant", "Counter target spell.", mana_cost="{U}{U}",
+                   identity="U")
+ALWAYS_REMOVAL = {"commander_removal": 1.0, "board_wipe": 0.0, "from_turn": 2}
+
+
+def test_the_last_answer_is_kept_for_the_win_threat_rather_than_spent_on_removal():
+    s = game(COUNTER, hand=["Fish Counter"], lands_in_play=2, disruption=ALWAYS_REMOVAL,
+             opponent_win={"from_turn": 3, "answers": ["counterspell"]})
+    s = apply(s, PASS)  # turn 2: removal comes for Namor
+    assert "Fish Counter" in [s.cards[i].name for i in s.hand]
+    assert not any(p.card is not None and s.cards[p.card].is_commander for p in s.battlefield)
+
+
+def test_a_spare_answer_still_protects_the_commander():
+    s = game(COUNTER, COUNTER_TWO, hand=["Fish Counter", "Fish Counter Two"], lands_in_play=2,
+             disruption=ALWAYS_REMOVAL, opponent_win={"from_turn": 3, "answers": ["counterspell"]})
+    s = apply(s, PASS)
+    assert len([i for i in s.hand if "Counter" in s.cards[i].name]) == 1
+    assert any(p.card is not None and s.cards[p.card].is_commander for p in s.battlefield)
+
+
+def test_without_a_fast_table_the_only_counter_protects_the_commander():
+    s = game(COUNTER, hand=["Fish Counter"], lands_in_play=2, disruption=ALWAYS_REMOVAL)
+    s = apply(s, PASS)
+    assert any(p.card is not None and s.cards[p.card].is_commander for p in s.battlefield)
