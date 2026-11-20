@@ -30,11 +30,13 @@ NAMOR_ENGINE = {"Sea Prince": {"on": "noncreature_cast", "tokens_per_blue_pip": 
                                "token_type": "Merfolk", "power_per_type": "Merfolk"}}
 
 
-def game(*spells, engine=None, commander_out=True, **kw):
+def game(*spells, engine=None, commander_out=True, opponent_win=None, **kw):
     deck = ResolvedDeck(commanders=(NAMOR,),
                         cards=tuple((1, s) for s in spells) + ((99 - len(spells), ISLAND),))
     goal = {"archetype": "custom", "thing": "commander", "win": NEVER,
             "engine": {**NAMOR_ENGINE, **(engine or {})}}
+    if opponent_win:
+        goal["opponent_win"] = opponent_win
     return rigged(source=deck, land=ISLAND.name, goal=goal, commander_out=commander_out, **kw)
 
 
@@ -104,3 +106,18 @@ def test_type_fields_must_be_text(field, value):
         load_goal({"archetype": "custom", "thing": "commander", "win": NEVER,
                    "engine": {"Sea Prince": {"on": "noncreature_cast", field: value}}},
                   deck_names=["Sea Prince", "Island Land"])
+
+
+COUNTER = card("Fish Counter", "Instant", "Counter target spell.", mana_cost="{U}{U}", identity="U")
+
+
+def test_answering_a_win_attempt_casts_the_answer_and_its_tokens_can_attack():
+    s = game(COUNTER, hand=["Fish Counter"], lands_in_play=2,
+             opponent_win={"from_turn": 2, "answers": ["counterspell"]})
+    s = apply(s, PASS)  # combat, end turn 1; opponents attempt before turn 2
+    assert not s.over and s.win_attempts[-1]["by"] == "Fish Counter"
+    assert len(tokens(s)) == 2
+    life = s.opponent_life_lost
+    s = apply(s, PASS)  # turn 2 combat: the tokens made on the opponents' turn attack
+    # Namor (himself + 2 tokens) plus two 1/1 tokens.
+    assert s.opponent_life_lost - life == 3 + 2

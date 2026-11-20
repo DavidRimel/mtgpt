@@ -137,6 +137,8 @@ it recovers from disruption (`disruption`).
    sets a creature's power to the number of creatures you control of that
    type, itself included; `anthem_type` limits `anthem` to that type (Lord of
    Atlantis). Types are read from type lines, so changelings do not count.
+   A held answer spent on an opponent's win attempt counts as cast then: its
+   cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast
    from hand; `etb_haste` (Enduring Courage) to every other creature that
    enters; `mill: N` mills before reanimating (Incarnation Technique); `graveyard_haste` (Anger) gives your creatures haste from the

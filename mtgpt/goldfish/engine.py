@@ -1157,6 +1157,13 @@ def _opponent_win_attempt(s: GameState) -> None:
             _spend_answer(s, idx, due_now=True)
             s.win_attempts.append({"turn": s.turn, "stopped": True, "by": s.cards[idx].name})
             s.log.append(f"T{s.turn}: opponent's win attempt stopped by {s.cards[idx].name}")
+            # The answer was cast on the opponents' turn: its cast triggers
+            # (Namor's tokens) resolve then, so what they make can attack now.
+            before = set(map(id, s.battlefield))
+            _fire_cast(s, s.cards[idx])
+            for perm in s.battlefield:
+                if id(perm) not in before:
+                    perm.entered = s.turn_index - 1
             return
     s.win_attempts.append({"turn": s.turn, "stopped": False, "by": None})
     _lose(s, "opponent_win")
