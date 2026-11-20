@@ -114,12 +114,13 @@
     },
     "Aquatic Incursion": {
       "status": "override",
-      "note": "two Merfolk tokens on ETB; unblockable ability ignored",
+      "note": "two Merfolk tokens on ETB; {3}{U}: one Merfolk unblockable each turn (mana ignored)",
       "reviewed": "2026-11-19",
       "rule": {
         "on": "self_etb",
         "tokens": 2,
-        "token_type": "Merfolk"
+        "token_type": "Merfolk",
+        "unblockable_one": "Merfolk"
       }
     },
     "Arcane Denial": {
@@ -133,9 +134,12 @@
       "reviewed": "2026-10-01"
     },
     "Archetype of Imagination": {
-      "status": "parsed",
-      "note": "evasion only; goldfish has no blockers",
-      "reviewed": "2026-11-19"
+      "status": "override",
+      "note": "team flying; opponents' flyers lose flying (flying already gets through)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "team_flying": true
+      }
     },
     "Archmage's Charm": {
       "status": "parsed",
@@ -572,12 +576,13 @@
     },
     "Daughter of the Deep": {
       "status": "override",
-      "note": "approx: a Merfolk each turn (second-draw trigger; deck is cantrip-heavy)",
+      "note": "approx: a Merfolk each turn (second-draw trigger); {U},{T} makes one Merfolk unblockable (mana ignored)",
       "reviewed": "2026-11-19",
       "rule": {
         "on": "upkeep",
         "tokens": 1,
-        "token_type": "Merfolk"
+        "token_type": "Merfolk",
+        "unblockable_one": "Merfolk"
       }
     },
     "Dawnhand Dissident": {
@@ -604,6 +609,14 @@
       "status": "parsed",
       "note": "conditional mana not modeled; held as removal per parser",
       "reviewed": "2026-10-01"
+    },
+    "Deepchannel Mentor": {
+      "status": "override",
+      "note": "blue creatures unblockable (whole army is blue)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "team_unblockable": true
+      }
     },
     "Deeproot Pilgrimage": {
       "status": "override",
@@ -1105,9 +1118,12 @@
       "reviewed": "2026-10-01"
     },
     "Harbinger of the Seas": {
-      "status": "ignored",
-      "note": "makes nonbasics Islands (islandwalk enabler); no goldfish effect",
-      "reviewed": "2026-11-19"
+      "status": "override",
+      "note": "nonbasics are Islands: islandwalk gets through every opponent",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "islands_everywhere": true
+      }
     },
     "Harmonized Crescendo": {
       "status": "override",
@@ -1381,9 +1397,11 @@
     },
     "Levitation": {
       "status": "override",
-      "note": "team flying irrelevant without blockers; empty rule so the pilot casts it as an engine card (a UU noncreature spell feeds Namor-style triggers)",
+      "note": "team flying: the army gets past blockers",
       "reviewed": "2026-11-19",
-      "rule": {}
+      "rule": {
+        "team_flying": true
+      }
     },
     "Leyline of Mutation": {
       "status": "parsed",
@@ -1415,11 +1433,12 @@
     },
     "Lord of Atlantis": {
       "status": "override",
-      "note": "Merfolk lord +1 (also pumps itself: slight overcount); islandwalk ignored",
+      "note": "Merfolk lord +1 and islandwalk to other Merfolk",
       "reviewed": "2026-11-19",
       "rule": {
         "anthem": 1,
-        "anthem_type": "Merfolk"
+        "anthem_type": "Merfolk",
+        "grants_islandwalk": "Merfolk"
       }
     },
     "Lotho, Corrupt Shirriff": {
@@ -1515,11 +1534,12 @@
     },
     "Master of the Pearl Trident": {
       "status": "override",
-      "note": "Merfolk lord +1 (also pumps itself: slight overcount); islandwalk ignored",
+      "note": "Merfolk lord +1 and islandwalk to other Merfolk",
       "reviewed": "2026-11-19",
       "rule": {
         "anthem": 1,
-        "anthem_type": "Merfolk"
+        "anthem_type": "Merfolk",
+        "grants_islandwalk": "Merfolk"
       }
     },
     "Mayhem Devil": {
@@ -1538,11 +1558,12 @@
     },
     "Merfolk Sovereign": {
       "status": "override",
-      "note": "Merfolk lord +1 (also pumps itself); unblockable tap ignored",
+      "note": "Merfolk lord +1; taps to make one Merfolk unblockable each turn",
       "reviewed": "2026-11-19",
       "rule": {
         "anthem": 1,
-        "anthem_type": "Merfolk"
+        "anthem_type": "Merfolk",
+        "unblockable_one": "Merfolk"
       }
     },
     "Merrow Commerce": {
@@ -2103,7 +2124,8 @@
       "rule": {
         "on": "noncreature_cast",
         "tokens": 1,
-        "token_power": 2
+        "token_power": 2,
+        "token_flying": true
       }
     },
     "Silence": {
@@ -2306,7 +2328,8 @@
       "rule": {
         "on": "instant_sorcery_cast",
         "tokens": 1,
-        "token_power": 2
+        "token_power": 2,
+        "token_flying": true
       }
     },
     "Tamiyo's Safekeeping": {
@@ -2333,9 +2356,12 @@
       "reviewed": "2026-10-16"
     },
     "Tetsuko Umezawa, Fugitive": {
-      "status": "ignored",
-      "note": "evasion only; goldfish has no blockers",
-      "reviewed": "2026-11-19"
+      "status": "override",
+      "note": "creatures with power 1 or less unblockable (toughness clause ignored)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "unblockable_power": 1
+      }
     },
     "Thassa's Oracle": {
       "status": "parsed",
