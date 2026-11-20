@@ -161,6 +161,9 @@ class SimEffect:
     treasure_per_land: bool = False
     #: A creature that can attack the turn it enters.
     haste: bool = False
+    #: Evasion keywords, for a goal with opponents' blockers.
+    flying: bool = False
+    islandwalk: bool = False
     #: Creatures you control gain double strike this turn (Akroma's Will).
     double_strike: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
@@ -361,6 +364,8 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         enters_tapped=bool(_SELF_ENTERS_TAPPED.search(text)),
         fetch_types=_fetch_types(text) if fetch_bf or fetch_hand else "",
         haste=is_creature and "Haste" in card.keywords,
+        flying=is_creature and "Flying" in card.keywords,
+        islandwalk=is_creature and "Islandwalk" in card.keywords,
         double_strike=is_spell and bool(_TEAM_DOUBLE_STRIKE.search(text)),
         **extra,
     )

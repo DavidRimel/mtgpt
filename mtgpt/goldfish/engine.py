@@ -105,6 +105,8 @@ class Permanent:
     haste: bool = False
     #: A token's creature type, from the card that made it ("Merfolk").
     token_type: str = ""
+    #: A token with flying (Talrand's Drakes); a card's own comes from its keywords.
+    flying: bool = False
 
 
 @dataclass(frozen=True)
@@ -212,6 +214,11 @@ class GameState:
     win_attempts: list[dict] = field(default_factory=list)
     #: Rounds an opponent attempts to win (from the goal's opponent_win rule).
     attempt_rounds: list[int] = field(default_factory=list)
+    #: Each opponent's blockers per round, rolled per game (the goal's `blockers`).
+    blocker_rolls: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    #: Damage dealt through islandwalk to the one blue opponent, without
+    #: Harbinger of the Seas; at 40 that opponent is dead and islandwalk stops.
+    island_damage: float = 0.0
     #: Pact costs owed: [cost, turn_index of the upkeep it is due].
     pacts_due: list[list] = field(default_factory=list)
     #: Chrome Mox and kin: card index -> colors of the card exiled with it.
@@ -266,6 +273,7 @@ def new_game(setup: Setup, *, seed, turn_cap: int = DEFAULT_TURN_CAP,
         command_zone=list(setup.commanders),
     )
     state.attempt_rounds = _attempt_schedule(setup.goal, seed, turn_cap)
+    state.blocker_rolls = _blocker_schedule(setup.goal, seed, turn_cap)
     _mulligan(state)
     for idx in [i for i in state.hand if state.cards[i].effect.leyline]:
         state.hand.remove(idx)
@@ -292,6 +300,23 @@ def _attempt_schedule(goal: Goal, seed, turn_cap: int) -> list[int]:
     return rounds
 
 
+def _blocker_schedule(goal: Goal, seed, turn_cap: int) -> dict[int, tuple[int, ...]]:
+    """Each opponent's blockers each round, from the band the round falls in.
+    Its own random stream, so matched seeds share it."""
+    if not goal.blockers:
+        return {}
+    rng = random.Random(f"{seed}-blockers")
+    rolls = {}
+    for turn in range(1, turn_cap + 1):
+        band = _blocker_band(goal, turn)
+        rolls[turn] = tuple(rng.randint(*band.count) if band else 0 for _ in range(OPPONENTS))
+    return rolls
+
+
+def _blocker_band(goal: Goal, turn: int):
+    return next((b for b in reversed(goal.blockers) if b.from_turn <= turn), None)
+
+
 def _overridden(info: CardInfo, spec) -> CardInfo:
     """An engine override replaces the parsed effect: only the card's body
     (power, equipment bonus) and land face survive, so its text's draw, mana,
@@ -303,6 +328,7 @@ def _overridden(info: CardInfo, spec) -> CardInfo:
                                           enters_tapped=e.enters_tapped,
                                           mana=spec.mana, mana_colors=spec.mana_colors,
                                           extra_turns=e.extra_turns, haste=e.haste,
+                                          flying=e.flying, islandwalk=e.islandwalk,
                                           draw_once=spec.draw_once, mana_once=spec.mana_once,
                                           treasure_once=spec.treasure_once,
                                           shuffle_self=e.shuffle_self))
@@ -1010,7 +1036,8 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
             count += _blue_pips(cast)
         for _ in range(count):
             token = Permanent(card=None, name="Token", power=spec.token_power,
-                              is_creature=True, entered=s.turn_index, token_type=spec.token_type)
+                              is_creature=True, entered=s.turn_index, token_type=spec.token_type,
+                              flying=spec.token_flying)
             s.battlefield.append(token)
             _fire(s, "creature_etb", exclude=token, subject=token)
             _fire(s, "token_created")
@@ -1451,13 +1478,22 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
     attackers = [p for p in s.battlefield if p.is_creature
                  and (p.entered < s.turn_index or _has_haste(s, p))]
     army = s.army + s.army_spent if _animator_power(s) else 0
+    blocked: set[int] = set()
+    walking: set[int] = set()
+    dying: list[Permanent] = []
+    if s.goal.blockers and attackers:
+        attackers, blocked, walking, dying = _declare_attacks(s, attackers)
     if not attackers and not army:
         return None
     _fire(s, "attack")
     damage = 0.0
     hits = []
     for perm in attackers:
+        if id(perm) in blocked:
+            continue
         hit = _attack_power(s, perm)
+        if id(perm) in walking:
+            s.island_damage += hit
         damage += hit
         if perm.card is not None and s.cards[perm.card].is_commander:
             s.commander_damage += hit
@@ -1474,9 +1510,74 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
     if win_label(s) is None:
         for perm in hits:
             _fire(s, "combat_damage", subject=perm)
+    if dying:
+        s.log.append(f"T{s.turn}: {len(dying)} attacker(s) die to blockers")
+        _kill(s, dying)
     if s.combat_treasures:
         _make_treasures(s, len(attackers) + army)
     return attackers
+
+
+#: The blue opponent islandwalk gets through without Harbinger of the Seas.
+BLUE_OPPONENT_LIFE = 40
+
+
+def _blockers_now(s: GameState) -> tuple[int, int]:
+    """(blockers at the table, their power) this round."""
+    band = _blocker_band(s.goal, s.turn)
+    return sum(s.blocker_rolls.get(s.turn, ())), (band.power if band else 0)
+
+
+def _evasion(s: GameState, perm: Permanent) -> str | None:
+    """"unblockable" (flying counts: it gets through), "island" (islandwalk
+    against the blue opponent only), or None (it can be blocked)."""
+    board = list(_board_specs(s))
+    effect = s.cards[perm.card].effect if perm.card is not None else None
+    power = _attack_power(s, perm)
+    if (perm.flying or (effect is not None and effect.flying)
+            or any(spec.team_flying or spec.team_unblockable for _, spec in board)
+            or any(spec.unblockable_power and power <= spec.unblockable_power for _, spec in board)):
+        return "unblockable"
+    walks = (effect is not None and effect.islandwalk) or any(
+        spec.grants_islandwalk and other is not perm and _has_type(s, perm, spec.grants_islandwalk)
+        for other, spec in board)
+    if walks:
+        if any(spec.islands_everywhere for _, spec in board):
+            return "unblockable"
+        if s.island_damage < BLUE_OPPONENT_LIFE:
+            return "island"
+    return None
+
+
+def _declare_attacks(s: GameState, eligible: list[Permanent]):
+    """Choose attackers against the opponents' blockers. Evasive creatures
+    always swing. Opponents block the biggest ground attackers; a ground
+    creature the blockers would kill stays home unless the swing wins or the
+    blockers are used up by creatures that survive them. Returns (attackers,
+    ids blocked, ids islandwalking, blocked attackers that die)."""
+    count, power = _blockers_now(s)
+    kinds = {id(p): _evasion(s, p) for p in eligible}
+    ground = sorted((p for p in eligible if kinds[id(p)] is None),
+                    key=lambda p: -_attack_power(s, p))
+    for _, spec in _board_specs(s):
+        if spec.unblockable_one:
+            pick = next((p for p in ground if _has_type(s, p, spec.unblockable_one)), None)
+            if pick is not None:
+                ground.remove(pick)
+                kinds[id(pick)] = "unblockable"
+    evasive = [p for p in eligible if kinds[id(p)] is not None]
+    walking = {id(p) for p in evasive if kinds[id(p)] == "island"}
+    if not count:
+        return evasive + ground, set(), walking, []
+    strong = [p for p in ground if _attack_power(s, p) > power]
+    through = sum(_attack_power(s, p) for p in evasive + ground[count:])
+    if len(strong) >= count or s.opponent_life_lost + through >= 40 * OPPONENTS:
+        sent = ground
+    else:
+        sent = strong
+    blocked = sent[:count]
+    dying = [p for p in blocked if _attack_power(s, p) <= power]
+    return evasive + sent, {id(p) for p in blocked}, walking, dying
 
 
 def _late_reason(s: GameState) -> str:
@@ -1998,6 +2099,8 @@ def to_dict(s: GameState) -> dict:
         "win_attempts": [dict(a) for a in s.win_attempts],
         "pacts_due": [list(p) for p in s.pacts_due],
         "attempt_rounds": list(s.attempt_rounds),
+        "blocker_rolls": {str(k): list(v) for k, v in s.blocker_rolls.items()},
+        "island_damage": s.island_damage,
         "imprints": {str(k): list(v) for k, v in s.imprints.items()},
         "pending_tutor_top": s.pending_tutor_top,
         "pending_tutor_source": s.pending_tutor_source,
@@ -2059,6 +2162,8 @@ def _from_dict(data: dict) -> GameState:
     goal_rule = goal.opponent_win
     plain["attempt_rounds"] = data.get("attempt_rounds", list(range(
         goal_rule.from_turn, data["turn_cap"] + 1)) if goal_rule else [])
+    plain["blocker_rolls"] = {int(k): tuple(v) for k, v in data.get("blocker_rolls", {}).items()}
+    plain["island_damage"] = data.get("island_damage", 0.0)
     plain["imprints"] = {int(k): v for k, v in data.get("imprints", {}).items()}
     plain["pending_tutor_top"] = data.get("pending_tutor_top", False)
     plain["pending_tutor_source"] = data.get("pending_tutor_source")

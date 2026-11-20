@@ -150,6 +150,19 @@ it recovers from disruption (`disruption`).
    With an `opponent_win` rule, from the round before `from_turn` the last
    answer to a win attempt in hand is not spent on disruption (commander
    removal, a wipe): losing the commander beats losing the game.
+   **Blockers** (goal field `blockers`: a list of bands
+   `{"from_turn": 4, "count": [2, 5], "power": 2}`): each round every
+   opponent has a rolled number of blockers of that power. Flying and
+   unblockable creatures get through; islandwalk gets through everyone with
+   `islands_everywhere` (Harbinger of the Seas) out, otherwise only the blue
+   opponent until it has taken 40. Opponents block the biggest ground
+   attackers: a blocked attacker deals no damage and dies if the blocker's
+   power is at least its own. Ground creatures that would die stay home unless
+   the swing is lethal or survivors use up the blockers. Evasion fields:
+   `team_flying` (Levitation), `team_unblockable` (Deepchannel Mentor),
+   `unblockable_power` (Tetsuko: 1), `grants_islandwalk` (a type; Lord of
+   Atlantis), `unblockable_one` (a type; Merfolk Sovereign), `token_flying`
+   (Talrand). Flying and islandwalk keywords are read from the card.
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast

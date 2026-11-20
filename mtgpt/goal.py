@@ -52,14 +52,14 @@ _DEFAULTS: dict[str, tuple[object, object]] = {
     "custom": (None, None),
 }
 _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disruption",
-                "opponent_win", "target_round")
+                "opponent_win", "target_round", "blockers")
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
-                    "min_power", "mill")
+                    "min_power", "mill", "unblockable_power")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -67,9 +67,11 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
                      "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste",
-                     "tokens_per_blue_pip", "coat_of_arms", "may")
+                     "tokens_per_blue_pip", "coat_of_arms", "may", "team_flying",
+                     "team_unblockable", "islands_everywhere", "token_flying")
 #: Fields naming a creature type, e.g. "Merfolk".
-_TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type")
+_TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
+                     "grants_islandwalk", "unblockable_one")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
 #: and buries the board; Bringer of the Last Gift does the same, sparing itself.
 #: Neither returns the creatures it buries.
@@ -226,6 +228,21 @@ class EngineSpec:
     #: The trigger's draw is optional ("you may draw"): it stops before the
     #: library falls below the floor a real player would keep (Bident of Thassa).
     may: bool = False
+    #: Evasion against a `blockers` rule. Creatures you control have flying
+    #: (Levitation); can't be blocked (Deepchannel Mentor); can't be blocked
+    #: at this power or less (Tetsuko Umezawa: 1).
+    team_flying: bool = False
+    team_unblockable: bool = False
+    unblockable_power: int = 0
+    #: Other creatures of this type you control have islandwalk (Lord of Atlantis).
+    grants_islandwalk: str = ""
+    #: Nonbasic lands are Islands, so islandwalk works against every opponent
+    #: (Harbinger of the Seas).
+    islands_everywhere: bool = False
+    #: One creature of this type can't be blocked each turn (Merfolk Sovereign).
+    unblockable_one: str = ""
+    #: The tokens this card makes have flying (Talrand's Drakes).
+    token_flying: bool = False
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -240,6 +257,16 @@ class Disruption:
     commander_removal: float = 0.0
     board_wipe: float = 0.0
     from_turn: int = 4
+
+
+@dataclass(frozen=True)
+class BlockerBand:
+    """From `from_turn` on (until the next band), each opponent has between
+    `count` blockers, rolled per game and round, each of `power`."""
+
+    from_turn: int
+    count: tuple[int, int]
+    power: int
 
 
 @dataclass(frozen=True)
@@ -265,6 +292,8 @@ class Goal:
     #: Wins by this round are the tuning scorecard's primary metric; None means
     #: the bracket default (see scorecard.DEFAULT_TARGET_ROUND).
     target_round: int | None = None
+    #: Opponents' blockers by turn band, earliest first; empty means none.
+    blockers: tuple[BlockerBand, ...] = ()
 
     @cached_property
     def _engine_map(self) -> dict[str, EngineSpec]:
@@ -318,6 +347,7 @@ def load_goal(data, *, deck_names: Iterable[str], commander_mv: float = 0.0) -> 
         disruption=_disruption(data["disruption"]) if "disruption" in data else None,
         opponent_win=_opponent_win(data["opponent_win"]) if "opponent_win" in data else None,
         target_round=target_round,
+        blockers=_blockers(data["blockers"]) if "blockers" in data else (),
     )
 
 
@@ -498,6 +528,30 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             **ints, **bools, **types,
         )))
     return tuple(out)
+
+
+def _blockers(raw) -> tuple[BlockerBand, ...]:
+    if not isinstance(raw, list) or not raw:
+        raise GoalError("blockers", "must be a non-empty list of turn bands")
+    bands = []
+    for i, band in enumerate(raw):
+        where = f"blockers[{i}]"
+        if not isinstance(band, dict) or set(band) != {"from_turn", "count", "power"}:
+            raise GoalError(where, "must be an object with from_turn, count [fewest, most], and power")
+        from_turn, count, power = band["from_turn"], band["count"], band["power"]
+        if not _whole(from_turn) or from_turn < 1:
+            raise GoalError(f"{where}.from_turn", "must be a whole number, 1 or more", [from_turn])
+        if not (isinstance(count, list) and len(count) == 2 and all(_whole(n) and n >= 0 for n in count)
+                and count[0] <= count[1]):
+            raise GoalError(f"{where}.count", "must be [fewest, most], whole numbers, fewest first", [count])
+        if not _whole(power) or power < 0:
+            raise GoalError(f"{where}.power", "must be a whole number, 0 or more", [power])
+        bands.append(BlockerBand(from_turn, (count[0], count[1]), power))
+    return tuple(sorted(bands, key=lambda b: b.from_turn))
+
+
+def _whole(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _mana_colors(value, field: str) -> frozenset[str]:
