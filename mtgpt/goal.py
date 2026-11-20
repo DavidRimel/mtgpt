@@ -24,7 +24,7 @@ ARCHETYPES = ("voltron", "go_wide", "aristocrats", "spellslinger", "combo", "big
 TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
-    "self_etb", "self_dies", "creature_sacrificed",
+    "self_etb", "self_dies", "creature_sacrificed", "noncreature_cast",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -65,7 +65,10 @@ _MANA_COLORS = frozenset("WUBRGC")
 _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine",
                      "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
-                     "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste")
+                     "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste",
+                     "tokens_per_blue_pip")
+#: Fields naming a creature type, e.g. "Merfolk".
+_TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
 #: and buries the board; Bringer of the Last Gift does the same, sparing itself.
 #: Neither returns the creatures it buries.
@@ -201,6 +204,16 @@ class EngineSpec:
     graveyard_cast: bool = False
     #: The pilot hard-casts this creature rather than blitz it: it is worth keeping.
     keep: bool = False
+    #: The trigger makes a token per blue mana symbol in the cast spell's cost
+    #: (Namor the Sub-Mariner, on `noncreature_cast`).
+    tokens_per_blue_pip: bool = False
+    #: The creature type of the tokens this card makes ("Merfolk").
+    token_type: str = ""
+    #: This creature's power is the number of creatures you control of this
+    #: type, itself included (Namor: "Merfolk").
+    power_per_type: str = ""
+    #: `anthem` pumps only creatures of this type (Lord of Atlantis: "Merfolk").
+    anthem_type: str = ""
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -437,7 +450,8 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             if not isinstance(value, bool):
                 raise GoalError(f"{where}.{key}", "must be true or false", [value])
             bools[key] = value
-        if on is None and any(ints[k] for k in ("drain", "draw", "treasure", "tokens", "damage")):
+        if on is None and (any(ints[k] for k in ("drain", "draw", "treasure", "tokens", "damage"))
+                           or bools["tokens_per_blue_pip"]):
             raise GoalError(f"{where}.on", "a trigger effect needs an `on` event")
         extra_combat = spec.get("extra_combat")
         if extra_combat is not None and not (isinstance(extra_combat, str)
@@ -455,6 +469,12 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         land_types = spec.get("land_types", "")
         if not isinstance(land_types, str):
             raise GoalError(f"{where}.land_types", "must be land types, e.g. \"forest\"", [land_types])
+        types = {}
+        for key in _TYPE_SPEC_FIELDS:
+            value = spec.get(key, "")
+            if not isinstance(value, str):
+                raise GoalError(f"{where}.{key}", "must be a creature type, e.g. \"Merfolk\"", [value])
+            types[key] = value
         mana_colors = _mana_colors(spec.get("mana_colors", ""), f"{where}.mana_colors")
         if ints["mana"] and not mana_colors:
             raise GoalError(f"{where}.mana_colors", "`mana` needs the colors it makes, e.g. \"WUBRG\"")
@@ -463,7 +483,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
             extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
             land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
-            **ints, **bools,
+            **ints, **bools, **types,
         )))
     return tuple(out)
 

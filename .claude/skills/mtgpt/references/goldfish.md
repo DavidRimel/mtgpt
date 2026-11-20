@@ -130,6 +130,13 @@ it recovers from disruption (`disruption`).
    (Morbid Opportunist) or an `extra_combat` (Karlach: `"{0}"`) to once a
    turn. `min_power` limits a `creature_etb` trigger to creatures of that
    power or more (Garruk's Uprising: 4).
+   **Creature types** (Namor the Sub-Mariner): `on: "noncreature_cast"` fires
+   for each noncreature spell cast; `tokens_per_blue_pip` makes a token per
+   blue symbol in that spell's cost (hybrid counts, {X} and generic do not).
+   `token_type` ("Merfolk") types the tokens a card makes; `power_per_type`
+   sets a creature's power to the number of creatures you control of that
+   type, itself included; `anthem_type` limits `anthem` to that type (Lord of
+   Atlantis). Types are read from type lines, so changelings do not count.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast
    from hand; `etb_haste` (Enduring Courage) to every other creature that
    enters; `mill: N` mills before reanimating (Incarnation Technique); `graveyard_haste` (Anger) gives your creatures haste from the

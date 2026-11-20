@@ -101,6 +101,8 @@ class Permanent:
     blitzed: bool = False
     #: Has haste on its own account: blitzed, or reanimated under Chainer.
     haste: bool = False
+    #: A token's creature type, from the card that made it ("Merfolk").
+    token_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -572,9 +574,7 @@ def _cast(s: GameState, name: str, *, blitz: bool = False, zone: list[int] | Non
         s.commander_cast_turn = s.turn
     s.log.append(f"T{s.turn}: {'blitz' if blitz else 'cast'} {name} ({len(plan)} mana)"
                  + (" free" if free else ""))
-    _fire(s, "spell_cast")
-    if "Instant" in card.type_line or "Sorcery" in card.type_line:
-        _fire(s, "instant_sorcery_cast")
+    _fire_cast(s, card)
     _cascades(s, card)
     _resolve(s, idx, from_hand=from_hand is not None, blitz=blitz)
 
@@ -597,9 +597,7 @@ def _cast_free(s: GameState, idx: int) -> None:
     s.cast_names.append(card.name)
     s.used.setdefault(idx, s.turn)
     s.log.append(f"T{s.turn}: cast {card.name} free")
-    _fire(s, "spell_cast")
-    if "Instant" in card.type_line or "Sorcery" in card.type_line:
-        _fire(s, "instant_sorcery_cast")
+    _fire_cast(s, card)
     _cascades(s, card)
     _resolve(s, idx)
 
@@ -953,12 +951,24 @@ def _kill(s: GameState, perms: list[Permanent], *, sacrificed: bool = False) -> 
                 _fire(s, "creature_sacrificed", also=perms, subject=perm)
 
 
+def _fire_cast(s: GameState, card: CardInfo) -> None:
+    _fire(s, "spell_cast")
+    if "Instant" in card.type_line or "Sorcery" in card.type_line:
+        _fire(s, "instant_sorcery_cast")
+    if not card.is_creature:
+        _fire(s, "noncreature_cast", cast=card)
+
+
+def _blue_pips(card: CardInfo) -> int:
+    return sum(1 for pip in parse_cost(card.mana_cost)[1] if "U" in pip)
+
+
 def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
           also: list[Permanent] = (), only: Permanent | None = None,
-          subject: Permanent | None = None) -> None:
+          subject: Permanent | None = None, cast: CardInfo | None = None) -> None:
     """Resolve every engine trigger on `event`. `only` limits it to one
     permanent's own trigger (self_etb, self_dies); `subject` is the creature
-    entering, dying or sacrificed."""
+    entering, dying or sacrificed; `cast` is the spell just cast."""
     if only is not None:
         watchers = [only] if only.card is not None else []
     else:
@@ -988,13 +998,16 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
         _make_treasures(s, spec.treasure)
         if spec.treasure_per_army and _animator_power(s):
             _make_treasures(s, s.army + s.army_spent)
-        for _ in range(spec.tokens):
+        count = spec.tokens
+        if spec.tokens_per_blue_pip and cast is not None:
+            count += _blue_pips(cast)
+        for _ in range(count):
             token = Permanent(card=None, name="Token", power=spec.token_power,
-                              is_creature=True, entered=s.turn_index)
+                              is_creature=True, entered=s.turn_index, token_type=spec.token_type)
             s.battlefield.append(token)
             _fire(s, "creature_etb", exclude=token, subject=token)
             _fire(s, "token_created")
-        if spec.tokens:
+        if count:
             _fire(s, "tokens_created")
         _graveyard_effects(s, spec, source=perm, dying=subject)
 
@@ -1373,8 +1386,7 @@ def _pay_extra_combat(s: GameState, source: tuple[str, int | None, int | None]) 
         s.cast_names.append(card.name)
         s.used.setdefault(idx, s.turn)
         s.combat_treasures = s.combat_treasures or s.goal.engine_for(card.name).combat_treasures
-        _fire(s, "spell_cast")
-        _fire(s, "instant_sorcery_cast")
+        _fire_cast(s, card)
     s.army = s.treasures
     s.army_spent = 0
     s.log.append(f"T{s.turn}: extra combat" + (f" ({s.cards[idx].name})" if idx is not None else ""))
@@ -1790,10 +1802,21 @@ def _commanders_on_board(s: GameState) -> list[Permanent]:
     return [p for p in s.battlefield if p.card is not None and s.cards[p.card].is_commander]
 
 
+def _has_type(s: GameState, perm: Permanent, creature_type: str) -> bool:
+    if perm.card is None:
+        return perm.token_type == creature_type
+    return creature_type in s.cards[perm.card].type_line.split()
+
+
 def _attack_power(s: GameState, perm: Permanent) -> float:
     anthem = sum(spec.anthem for p in s.battlefield if p.card is not None
-                 and (spec := s.goal.engine_for(s.cards[p.card].name)))
+                 and (spec := s.goal.engine_for(s.cards[p.card].name))
+                 and (not spec.anthem_type or _has_type(s, perm, spec.anthem_type)))
     power = perm.power + anthem
+    own = s.goal.engine_for(s.cards[perm.card].name) if perm.card is not None else None
+    if own is not None and own.power_per_type:
+        power += sum(1 for p in s.battlefield
+                     if p.is_creature and _has_type(s, p, own.power_per_type))
     if perm.card is not None and s.cards[perm.card].is_commander:
         power += sum(s.cards[p.card].effect.power_bonus for p in s.battlefield
                      if p.card is not None)
