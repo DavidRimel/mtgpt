@@ -22,6 +22,11 @@
         "treasure": 1
       }
     },
+    "Aetherize": {
+      "status": "parsed",
+      "note": "held sweeper (fog-bounce)",
+      "reviewed": "2026-11-19"
+    },
     "Agadeem's Awakening // Agadeem, the Undercrypt": {
       "status": "parsed",
       "note": "MDFC: mass reanimation or B land; recursion not modeled",
@@ -107,6 +112,16 @@
       "note": "first cast goes 7th from the top; a second cast from hand wins the game",
       "reviewed": "2026-10-01"
     },
+    "Aquatic Incursion": {
+      "status": "override",
+      "note": "two Merfolk tokens on ETB; unblockable ability ignored",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "self_etb",
+        "tokens": 2,
+        "token_type": "Merfolk"
+      }
+    },
     "Arcane Denial": {
       "status": "parsed",
       "note": "2-mana counterspell held as an answer; the draws it grants are not modeled",
@@ -116,6 +131,11 @@
       "status": "parsed",
       "note": "one mana of any commander color",
       "reviewed": "2026-10-01"
+    },
+    "Archmage's Charm": {
+      "status": "parsed",
+      "note": "held counterspell; draw-two mode when cast",
+      "reviewed": "2026-11-19"
     },
     "Archon of Cruelty": {
       "status": "override",
@@ -151,6 +171,17 @@
       "rule": {
         "on": "self_dies",
         "treasure": 3
+      }
+    },
+    "Attuma, Atlantean Warlord": {
+      "status": "override",
+      "note": "Merfolk lord +1 (pumps itself) and draw once per attack",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "attack",
+        "draw": 1,
+        "anthem": 1,
+        "anthem_type": "Merfolk"
       }
     },
     "Avenger of Zendikar": {
@@ -192,10 +223,24 @@
       "note": "removal held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Bender's Waterskin": {
+      "status": "parsed",
+      "note": "any-color rock; untap on others' turns unmodeled",
+      "reviewed": "2026-11-19"
+    },
     "Beseech the Mirror": {
       "status": "parsed",
       "note": "tutor any",
       "reviewed": "2026-10-01"
+    },
+    "Bident of Thassa": {
+      "status": "override",
+      "note": "draw per creature that connects",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "combat_damage",
+        "draw": 1
+      }
     },
     "Big Score": {
       "status": "parsed",
@@ -281,6 +326,14 @@
       "status": "parsed",
       "note": "-1/-1 combo piece (counter moves on each death with a counter); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Blue Sun's Zenith": {
+      "status": "override",
+      "note": "approx: X=0 in sim; draw 2 as a modest X",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "draw_once": 2
+      }
     },
     "Boros Charm": {
       "status": "parsed",
@@ -395,6 +448,14 @@
       "note": "imprints the least needed colored card; taps for its colors",
       "reviewed": "2026-10-01"
     },
+    "Coat of Arms": {
+      "status": "override",
+      "note": "each creature +1 per other sharing a type",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "coat_of_arms": true
+      }
+    },
     "Collective Resistance": {
       "status": "parsed",
       "note": "protection/removal held",
@@ -474,6 +535,11 @@
       "note": "repeatable kill of a creature with a -1/-1 counter; held as removal",
       "reviewed": "2026-10-01"
     },
+    "Cryptic Command": {
+      "status": "parsed",
+      "note": "held counterspell; draw mode when cast",
+      "reviewed": "2026-11-19"
+    },
     "Cryptolith Rite": {
       "status": "parsed",
       "note": "every creature taps for any color; modeled as 1 mana (underestimate)",
@@ -496,6 +562,16 @@
       "rule": {
         "on": "self_etb",
         "regrow": 1
+      }
+    },
+    "Daughter of the Deep": {
+      "status": "override",
+      "note": "approx: a Merfolk each turn (second-draw trigger; deck is cantrip-heavy)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "upkeep",
+        "tokens": 1,
+        "token_type": "Merfolk"
       }
     },
     "Dawnhand Dissident": {
@@ -522,6 +598,17 @@
       "status": "parsed",
       "note": "conditional mana not modeled; held as removal per parser",
       "reviewed": "2026-10-01"
+    },
+    "Deeproot Waters": {
+      "status": "override",
+      "note": "Merfolk token per Merfolk spell",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "spell_cast",
+        "cast_type": "Merfolk",
+        "tokens": 1,
+        "token_type": "Merfolk"
+      }
     },
     "Deflecting Swat": {
       "status": "parsed",
@@ -587,6 +674,23 @@
         "draw": 3
       }
     },
+    "Distant Melody": {
+      "status": "override",
+      "note": "approx: draw 3 (Merfolk count at cast)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "draw_once": 3
+      }
+    },
+    "Door of Destinies": {
+      "status": "override",
+      "note": "approx: +2 to Merfolk (charge counters per Merfolk spell)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 2,
+        "anthem_type": "Merfolk"
+      }
+    },
     "Dovin's Veto": {
       "status": "parsed",
       "note": "uncounterable counter for a noncreature spell; held as an answer",
@@ -601,6 +705,14 @@
       "status": "parsed",
       "note": "extra land drop; lands tap for any color",
       "reviewed": "2026-10-01"
+    },
+    "Eldrazi Monument": {
+      "status": "override",
+      "note": "+1 team; flying/indestructible ignored; upkeep sacrifice unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1
+      }
     },
     "Eldritch Evolution": {
       "status": "parsed",
@@ -626,6 +738,17 @@
       "status": "parsed",
       "note": "finds 3 monocolored cards; opponents shuffle back the best one; the other two are cast free",
       "reviewed": "2026-10-01"
+    },
+    "Emperor Mihail II": {
+      "status": "override",
+      "note": "Merfolk token per Merfolk spell (the {1} payment and top-of-library casting unmodeled)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "spell_cast",
+        "cast_type": "Merfolk",
+        "tokens": 1,
+        "token_type": "Merfolk"
+      }
     },
     "End-Raze Forerunners": {
       "status": "override",
@@ -767,6 +890,14 @@
       "status": "parsed",
       "note": "free counterspell held as an answer",
       "reviewed": "2026-10-01"
+    },
+    "Frantic Search": {
+      "status": "override",
+      "note": "loot two (card-neutral) and untap three lands: free spell",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "mana_once": 3
+      }
     },
     "Fyndhorn Elves": {
       "status": "parsed",
@@ -947,6 +1078,16 @@
       "note": "symmetric -1/-1 each upkeep; combo starter, hurts own board",
       "reviewed": "2026-10-01"
     },
+    "Harbinger of the Seas": {
+      "status": "ignored",
+      "note": "makes nonbasics Islands (islandwalk enabler); no goldfish effect",
+      "reviewed": "2026-11-19"
+    },
+    "Harmonized Trio // Brainstorm": {
+      "status": "parsed",
+      "note": "1-drop Merfolk body; prepare/copy Brainstorm unmodeled",
+      "reviewed": "2026-11-19"
+    },
     "Hazel's Brewmaster": {
       "status": "parsed",
       "note": "graveyard hate; held per parser",
@@ -1002,6 +1143,11 @@
       "status": "parsed",
       "note": "moves a dying creature's counters to your creature: loops with Hapatra/Nest of Scarabs/Flourishing Defenses; win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Hydroelectric Specimen // Hydroelectric Laboratory": {
+      "status": "parsed",
+      "note": "MDFC: land face; redirect ability no goldfish effect",
+      "reviewed": "2026-11-19"
     },
     "Idol of Oblivion": {
       "status": "override",
@@ -1071,6 +1217,11 @@
       "note": "steals opponents' creatures; nothing to steal in a goldfish (the goal can still count casting it as a win)",
       "reviewed": "2026-10-01"
     },
+    "Into the Roil": {
+      "status": "parsed",
+      "note": "held removal (bounce); kicker draw",
+      "reviewed": "2026-11-19"
+    },
     "Ivy Lane Denizen": {
       "status": "parsed",
       "note": "combo piece (Scurry Oak; Devoted Druid); win modeled by goal battlefield conditions",
@@ -1112,6 +1263,11 @@
         "on": "self_dies",
         "reanimate": 1
       }
+    },
+    "Jwari Disruption // Jwari Ruins": {
+      "status": "parsed",
+      "note": "MDFC: soft counter or tapped Island",
+      "reviewed": "2026-11-19"
     },
     "Kamahl, Heart of Krosa": {
       "status": "override",
@@ -1158,11 +1314,32 @@
       "note": "MDFC: fight removal or G land",
       "reviewed": "2026-10-01"
     },
+    "Kindred Discovery": {
+      "status": "override",
+      "note": "draw per Merfolk entering or connecting (attack approximated by connect)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "creature_etb",
+        "also_on": "combat_damage",
+        "subject_type": "Merfolk",
+        "draw": 1
+      }
+    },
     "Kogla, the Titan Ape": {
       "status": "override",
       "note": "body only: fight/artifact removal hits opponents; its indestructible needs a Human, so it does not guard Henzie",
       "reviewed": "2026-10-25",
       "rule": {}
+    },
+    "Kopala, Warden of Waves": {
+      "status": "ignored",
+      "note": "taxes opponents' targeting; no goldfish effect",
+      "reviewed": "2026-11-19"
+    },
+    "Levitation": {
+      "status": "ignored",
+      "note": "team flying; goldfish has no blockers (still a UU noncreature cast)",
+      "reviewed": "2026-11-19"
     },
     "Leyline of Mutation": {
       "status": "parsed",
@@ -1192,6 +1369,15 @@
       "note": "dork, G",
       "reviewed": "2026-10-01"
     },
+    "Lord of Atlantis": {
+      "status": "override",
+      "note": "Merfolk lord +1 (also pumps itself: slight overcount); islandwalk ignored",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk"
+      }
+    },
     "Lotho, Corrupt Shirriff": {
       "status": "override",
       "note": "Treasure on any player's 2nd spell; estimated 1 per round",
@@ -1210,6 +1396,11 @@
       "status": "parsed",
       "note": "one mana of any color once (sacrificed)",
       "reviewed": "2026-10-01"
+    },
+    "Lullmage Mentor": {
+      "status": "parsed",
+      "note": "held as counterspell (tap seven Merfolk); token-on-counter trigger unmodeled",
+      "reviewed": "2026-11-19"
     },
     "Magda, Brazen Outlaw": {
       "status": "override",
@@ -1278,6 +1469,15 @@
       "note": "sweeps opponents' creatures; 6/5 body",
       "reviewed": "2026-10-25"
     },
+    "Master of the Pearl Trident": {
+      "status": "override",
+      "note": "Merfolk lord +1 (also pumps itself: slight overcount); islandwalk ignored",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk"
+      }
+    },
     "Mayhem Devil": {
       "status": "override",
       "note": "1 damage per permanent sacrificed; Treasure sacs are the bulk",
@@ -1291,6 +1491,29 @@
       "status": "parsed",
       "note": "counters only mana value 1; held as a counterspell (a weak answer to a win attempt)",
       "reviewed": "2026-10-01"
+    },
+    "Merfolk Sovereign": {
+      "status": "override",
+      "note": "Merfolk lord +1 (also pumps itself); unblockable tap ignored",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk"
+      }
+    },
+    "Merrow Commerce": {
+      "status": "ignored",
+      "note": "untaps Merfolk at end step (pseudo-vigilance); no goldfish effect",
+      "reviewed": "2026-11-19"
+    },
+    "Merrow Reejerey": {
+      "status": "override",
+      "note": "Merfolk lord +1 (also pumps itself); tap/untap trigger ignored",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk"
+      }
     },
     "Mind Stone": {
       "status": "parsed",
@@ -1381,6 +1604,22 @@
         "drain": 1
       }
     },
+    "Namor the Sub-Mariner": {
+      "status": "override",
+      "note": "token per blue pip on noncreature casts; power = Merfolk count (flying ignored: no blockers)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens_per_blue_pip": true,
+        "token_type": "Merfolk",
+        "power_per_type": "Merfolk"
+      }
+    },
+    "Namora, the Sea Queen": {
+      "status": "parsed",
+      "note": "flying 3-drop body; power-up ({5}{U}: two Merfolk) unmodeled (sim gap)",
+      "reviewed": "2026-11-19"
+    },
     "Nature's Lore": {
       "status": "parsed",
       "note": "fetches a Forest-typed land (duals, triomes) untapped",
@@ -1395,6 +1634,11 @@
       "status": "ignored",
       "note": "steals opponents' creatures that die with -1/-1 counters",
       "reviewed": "2026-10-01"
+    },
+    "Negate": {
+      "status": "parsed",
+      "note": "held counterspell",
+      "reviewed": "2026-11-19"
     },
     "Nest of Scarabs": {
       "status": "parsed",
@@ -1444,6 +1688,11 @@
       "status": "parsed",
       "note": "one free spell per turn (saved for 5+ mana spells); casting from the top of the library is not modeled",
       "reviewed": "2026-10-01"
+    },
+    "Opt": {
+      "status": "parsed",
+      "note": "cantrip",
+      "reviewed": "2026-11-19"
     },
     "Oracle of Mul Daya": {
       "status": "parsed",
@@ -1545,6 +1794,16 @@
         "drain": 1
       }
     },
+    "Ponder": {
+      "status": "parsed",
+      "note": "cantrip",
+      "reviewed": "2026-11-19"
+    },
+    "Pongify": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-11-19"
+    },
     "Port Razer": {
       "status": "override",
       "note": "combat hit: untap all, one extra combat (can do up to two vs 3 opponents)",
@@ -1558,6 +1817,11 @@
       "status": "ignored",
       "note": "opponents sacrifice creatures; reanimation needs creatures in graveyards, which a goldfish rarely has",
       "reviewed": "2026-10-01"
+    },
+    "Preordain": {
+      "status": "parsed",
+      "note": "cantrip",
+      "reviewed": "2026-11-19"
     },
     "Primaris Eliminator": {
       "status": "parsed",
@@ -1619,6 +1883,11 @@
         "lands": 4
       }
     },
+    "Rapid Hybridization": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-11-19"
+    },
     "Ravenous Chupacabra": {
       "status": "parsed",
       "note": "removal body; held removal counts as interaction",
@@ -1650,6 +1919,15 @@
       "status": "parsed",
       "note": "MDFC: indestructible protection or land",
       "reviewed": "2026-10-01"
+    },
+    "Rhystic Study": {
+      "status": "override",
+      "note": "approx: one card a round from three opponents' taxes",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
     },
     "Rise of the Dark Realms": {
       "status": "override",
@@ -1690,6 +1968,15 @@
       "note": "one-sided sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Sapphire Medallion": {
+      "status": "override",
+      "note": "approx: blue cost reducer as a blue-only rock (cost reduction unmodeled)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "mana": 1,
+        "mana_colors": "U"
+      }
+    },
     "Scourge of the Throne": {
       "status": "override",
       "note": "dethrone extra combat once per turn",
@@ -1703,6 +1990,24 @@
       "status": "parsed",
       "note": "-1/-1 deck combo piece (with Ivy Lane Denizen: infinite squirrels); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Sea Gate Restoration // Sea Gate, Reborn": {
+      "status": "override",
+      "note": "MDFC: approx draw 4 (hand+1)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "draw_once": 4
+      }
+    },
+    "Seafloor Oracle": {
+      "status": "override",
+      "note": "draw per Merfolk that connects",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "combat_damage",
+        "subject_type": "Merfolk",
+        "draw": 1
+      }
     },
     "Seedguide Ash": {
       "status": "override",
@@ -1736,10 +2041,35 @@
         "shared_animosity": true
       }
     },
+    "Shark Typhoon": {
+      "status": "override",
+      "note": "approx: 2/2 flying Shark per noncreature spell (X = its MV); cycling unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens": 1,
+        "token_power": 2
+      }
+    },
     "Silence": {
       "status": "parsed",
       "note": "opponents can't cast this turn: held as an answer to a win attempt",
       "reviewed": "2026-10-01"
+    },
+    "Silvergill Adept": {
+      "status": "parsed",
+      "note": "draws 1 on ETB; reveal-or-pay-{3} cost ignored",
+      "reviewed": "2026-11-19"
+    },
+    "Silvergill Mentor": {
+      "status": "override",
+      "note": "Merfolk token on ETB; behold-or-pay-{2} cost ignored",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "self_etb",
+        "tokens": 1,
+        "token_type": "Merfolk"
+      }
     },
     "Simian Spirit Guide": {
       "status": "override",
@@ -1771,6 +2101,11 @@
       "status": "parsed",
       "note": "1 Treasure per round (user's assumption: opponents usually pay)",
       "reviewed": "2026-10-01"
+    },
+    "Snap": {
+      "status": "parsed",
+      "note": "held removal; land untap unmodeled",
+      "reviewed": "2026-11-19"
     },
     "Sol Ring": {
       "status": "parsed",
@@ -1835,6 +2170,15 @@
         "drain": 1
       }
     },
+    "Svyelun of Sea and Sky": {
+      "status": "override",
+      "note": "draw on attack (approx: fires on any attack); ward/indestructible unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "attack",
+        "draw": 1
+      }
+    },
     "Swan Song": {
       "status": "parsed",
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -1885,6 +2229,16 @@
       "note": "mana rock, B/G/C",
       "reviewed": "2026-10-01"
     },
+    "Talrand, Sky Summoner": {
+      "status": "override",
+      "note": "2/2 flying Drake per instant/sorcery",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "tokens": 1,
+        "token_power": 2
+      }
+    },
     "Tamiyo's Safekeeping": {
       "status": "parsed",
       "note": "protection that survives a wipe",
@@ -1907,6 +2261,11 @@
       "status": "parsed",
       "note": "held removal",
       "reviewed": "2026-10-16"
+    },
+    "Tetsuko Umezawa, Fugitive": {
+      "status": "ignored",
+      "note": "evasion only; goldfish has no blockers",
+      "reviewed": "2026-11-19"
     },
     "Thassa's Oracle": {
       "status": "parsed",
@@ -1948,6 +2307,11 @@
       "rule": {
         "removal_engine": true
       }
+    },
+    "Thought Vessel": {
+      "status": "parsed",
+      "note": "colorless rock; no max hand size unmodeled",
+      "reviewed": "2026-11-19"
     },
     "Three Visits": {
       "status": "parsed",
@@ -2006,6 +2370,14 @@
       "status": "ignored",
       "note": "combat draw; no combat model for tokens",
       "reviewed": "2026-10-01"
+    },
+    "Transcendent Message": {
+      "status": "override",
+      "note": "approx: X small; convoke unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "draw_once": 2
+      }
     },
     "Treasure Dredger": {
       "status": "override",
@@ -2093,6 +2465,15 @@
       "status": "parsed",
       "note": "held removal",
       "reviewed": "2026-10-16"
+    },
+    "Vodalian Hexcatcher": {
+      "status": "override",
+      "note": "Merfolk lord +1; sac-to-counter not held as an answer under override (sim gap)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk"
+      }
     },
     "Void Winnower": {
       "status": "parsed",
