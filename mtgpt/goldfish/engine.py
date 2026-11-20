@@ -952,9 +952,9 @@ def _kill(s: GameState, perms: list[Permanent], *, sacrificed: bool = False) -> 
 
 
 def _fire_cast(s: GameState, card: CardInfo) -> None:
-    _fire(s, "spell_cast")
+    _fire(s, "spell_cast", cast=card)
     if "Instant" in card.type_line or "Sorcery" in card.type_line:
-        _fire(s, "instant_sorcery_cast")
+        _fire(s, "instant_sorcery_cast", cast=card)
     if not card.is_creature:
         _fire(s, "noncreature_cast", cast=card)
 
@@ -979,6 +979,10 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
         if spec is None or event not in (spec.on, spec.also_on):
             continue
         if spec.min_power and (subject is None or subject.power < spec.min_power):
+            continue
+        if spec.cast_type and (cast is None or spec.cast_type not in _subtypes(cast.type_line)):
+            continue
+        if spec.subject_type and (subject is None or not _has_type(s, subject, spec.subject_type)):
             continue
         if spec.once_per_turn:
             if perm.card in s.once_fired:
@@ -1435,11 +1439,14 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
         return None
     _fire(s, "attack")
     damage = 0.0
+    hits = []
     for perm in attackers:
         hit = _attack_power(s, perm)
         damage += hit
         if perm.card is not None and s.cards[perm.card].is_commander:
             s.commander_damage += hit
+        if hit > 0:
+            hits.append(perm)
     damage += army * _treasure_attack(s, army)
     if s.double_strike:
         s.commander_damage += sum(_attack_power(s, p) for p in attackers
@@ -1447,6 +1454,8 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
         damage *= 2
     s.opponent_life_lost += damage
     s.log.append(f"T{s.turn}: attack for {damage:g}")
+    for perm in hits:
+        _fire(s, "combat_damage", subject=perm)
     if s.combat_treasures:
         _make_treasures(s, len(attackers) + army)
     return attackers
@@ -1809,10 +1818,19 @@ def _commanders_on_board(s: GameState) -> list[Permanent]:
     return [p for p in s.battlefield if p.card is not None and s.cards[p.card].is_commander]
 
 
-def _has_type(s: GameState, perm: Permanent, creature_type: str) -> bool:
+def _subtypes(type_line: str) -> set[str]:
+    """The subtypes of a card's front face: "Mutant Merfolk Villain"."""
+    return set(type_line.partition("//")[0].partition("—")[2].split())
+
+
+def _creature_types(s: GameState, perm: Permanent) -> set[str]:
     if perm.card is None:
-        return perm.token_type == creature_type
-    return creature_type in s.cards[perm.card].type_line.split()
+        return {perm.token_type} if perm.token_type else set()
+    return _subtypes(s.cards[perm.card].type_line)
+
+
+def _has_type(s: GameState, perm: Permanent, creature_type: str) -> bool:
+    return creature_type in _creature_types(s, perm)
 
 
 def _attack_power(s: GameState, perm: Permanent) -> float:
@@ -1824,6 +1842,11 @@ def _attack_power(s: GameState, perm: Permanent) -> float:
     if own is not None and own.power_per_type:
         power += sum(1 for p in s.battlefield
                      if p.is_creature and _has_type(s, p, own.power_per_type))
+    coats = sum(1 for _, spec in _board_specs(s) if spec.coat_of_arms)
+    if coats:
+        types = _creature_types(s, perm)
+        power += coats * sum(1 for p in s.battlefield if p is not perm and p.is_creature
+                             and types & _creature_types(s, p))
     if perm.card is not None and s.cards[perm.card].is_commander:
         power += sum(s.cards[p.card].effect.power_bonus for p in s.battlefield
                      if p.card is not None)

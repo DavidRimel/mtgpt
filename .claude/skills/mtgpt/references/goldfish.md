@@ -137,6 +137,11 @@ it recovers from disruption (`disruption`).
    sets a creature's power to the number of creatures you control of that
    type, itself included; `anthem_type` limits `anthem` to that type (Lord of
    Atlantis). Types are read from type lines, so changelings do not count.
+   `cast_type` limits a cast trigger to spells of that type (Deeproot
+   Waters: "Merfolk"); `subject_type` limits a creature trigger to creatures
+   of that type (Kindred Discovery). `on: "combat_damage"` fires once per
+   creature that connects (Bident of Thassa). `coat_of_arms` gives each
+   creature +1 per other creature sharing a creature type with it.
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast

@@ -121,3 +121,59 @@ def test_answering_a_win_attempt_casts_the_answer_and_its_tokens_can_attack():
     s = apply(s, PASS)  # turn 2 combat: the tokens made on the opponents' turn attack
     # Namor (himself + 2 tokens) plus two 1/1 tokens.
     assert s.opponent_life_lost - life == 3 + 2
+
+
+# --- Merfolk spells, combat damage, Coat of Arms ----------------------------------
+
+WATERS = card("Fish Waters", "Enchantment", "", mana_cost="{2}{U}", identity="U")
+BIDENT = card("Fish Bident", "Artifact", "", mana_cost="{2}{U}{U}", identity="U")
+DISCOVERY = card("Fish Discovery", "Enchantment", "", mana_cost="{3}{U}{U}", identity="U")
+COAT = card("Fish Coat", "Artifact", "", mana_cost="{5}", identity="", colors="")
+
+
+def test_a_cast_type_trigger_fires_only_for_spells_of_that_type():
+    s = game(WATERS, FISH, BEAR, hand=["Fish Guy", "Blue Bear"], lands_in_play=4,
+             commander_out=False, on_board=["Fish Waters"],
+             engine={"Fish Waters": {"on": "spell_cast", "cast_type": "Merfolk", "tokens": 1,
+                                     "token_type": "Merfolk"}})
+    s = apply(s, {"cast": "Blue Bear"})
+    assert tokens(s) == []
+    s = apply(s, {"cast": "Fish Guy"})
+    assert [t.token_type for t in tokens(s)] == ["Merfolk"]
+
+
+def test_combat_damage_fires_once_per_creature_that_connects():
+    s = game(BIDENT, FISH, BEAR, lands_in_play=0, commander_out=False,
+             on_board=["Fish Bident", "Fish Guy", "Blue Bear"],
+             engine={"Fish Bident": {"on": "combat_damage", "draw": 1}})
+    hand = len(s.hand)
+    s = apply(s, PASS)
+    assert len(s.hand) == hand + 2 + 1  # two creatures connected, then next turn's draw
+
+
+def test_a_subject_type_trigger_ignores_other_creatures():
+    s = game(DISCOVERY, FISH, BEAR, lands_in_play=0, commander_out=False,
+             on_board=["Fish Discovery", "Fish Guy", "Blue Bear"],
+             engine={"Fish Discovery": {"on": "creature_etb", "also_on": "combat_damage",
+                                        "subject_type": "Merfolk", "draw": 1}})
+    hand = len(s.hand)
+    s = apply(s, PASS)
+    assert len(s.hand) == hand + 1 + 1  # only Fish Guy's hit draws
+
+
+def test_coat_of_arms_counts_others_sharing_a_creature_type():
+    s = game(COAT, FISH, LORD, BEAR, lands_in_play=0, commander_out=False,
+             on_board=["Fish Coat", "Fish Guy", "Fish Lord", "Blue Bear"],
+             engine={"Fish Coat": {"coat_of_arms": True}})
+    s = apply(s, PASS)
+    # The two Merfolk get +1 each; the Bear shares a type with nothing.
+    assert s.opponent_life_lost == (1 + 1) + (1 + 1) + 2
+
+
+def test_namor_shares_a_type_with_merfolk_tokens_under_coat_of_arms():
+    s = game(COAT, DOUBLE, hand=["Double Blue"], lands_in_play=2, on_board=["Fish Coat"],
+             engine={"Fish Coat": {"coat_of_arms": True}})
+    s = apply(s, {"cast": "Double Blue"})
+    s = apply(s, PASS)
+    # Namor: 3 Merfolk, +2 from the two tokens sharing Merfolk.
+    assert s.commander_damage == 3 + 2

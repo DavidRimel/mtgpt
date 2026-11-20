@@ -25,6 +25,7 @@ TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
     "self_etb", "self_dies", "creature_sacrificed", "noncreature_cast",
+    "combat_damage",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -66,9 +67,9 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
                      "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste",
-                     "tokens_per_blue_pip")
+                     "tokens_per_blue_pip", "coat_of_arms")
 #: Fields naming a creature type, e.g. "Merfolk".
-_TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type")
+_TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
 #: and buries the board; Bringer of the Last Gift does the same, sparing itself.
 #: Neither returns the creatures it buries.
@@ -214,6 +215,14 @@ class EngineSpec:
     power_per_type: str = ""
     #: `anthem` pumps only creatures of this type (Lord of Atlantis: "Merfolk").
     anthem_type: str = ""
+    #: A cast trigger fires only for spells of this type (Deeproot Waters: "Merfolk").
+    cast_type: str = ""
+    #: A creature trigger (creature_etb, combat_damage, ...) fires only for
+    #: creatures of this type (Kindred Discovery: "Merfolk").
+    subject_type: str = ""
+    #: Each creature gets +1 for each other creature on the battlefield that
+    #: shares a creature type with it (Coat of Arms).
+    coat_of_arms: bool = False
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
