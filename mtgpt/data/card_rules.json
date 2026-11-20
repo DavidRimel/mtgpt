@@ -132,6 +132,11 @@
       "note": "one mana of any commander color",
       "reviewed": "2026-10-01"
     },
+    "Archetype of Imagination": {
+      "status": "parsed",
+      "note": "evasion only; goldfish has no blockers",
+      "reviewed": "2026-11-19"
+    },
     "Archmage's Charm": {
       "status": "parsed",
       "note": "held counterspell; draw-two mode when cast",
@@ -599,6 +604,16 @@
       "note": "conditional mana not modeled; held as removal per parser",
       "reviewed": "2026-10-01"
     },
+    "Deeproot Pilgrimage": {
+      "status": "override",
+      "note": "Merfolk token when nontoken Merfolk attack (approx: once per attack)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "attack",
+        "tokens": 1,
+        "token_type": "Merfolk"
+      }
+    },
     "Deeproot Waters": {
       "status": "override",
       "note": "Merfolk token per Merfolk spell",
@@ -835,6 +850,16 @@
       "status": "parsed",
       "note": "fetches a Swamp/Mountain-typed land tapped (finds shocks, duals, triomes)",
       "reviewed": "2026-10-25"
+    },
+    "Fated Infatuation": {
+      "status": "parsed",
+      "note": "UUU instant (3 Namor tokens); token copy of a creature unmodeled",
+      "reviewed": "2026-11-19"
+    },
+    "Favorable Winds": {
+      "status": "ignored",
+      "note": "flyers +1/+1: flying not tracked by the sim (sim gap)",
+      "reviewed": "2026-11-19"
     },
     "Feed the Swarm": {
       "status": "parsed",
@@ -1083,6 +1108,14 @@
       "note": "makes nonbasics Islands (islandwalk enabler); no goldfish effect",
       "reviewed": "2026-11-19"
     },
+    "Harmonized Crescendo": {
+      "status": "override",
+      "note": "approx: draw 4 (Merfolk count); convoke unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "draw_once": 4
+      }
+    },
     "Harmonized Trio // Brainstorm": {
       "status": "parsed",
       "note": "1-drop Merfolk body; prepare/copy Brainstorm unmodeled",
@@ -1148,6 +1181,15 @@
       "status": "parsed",
       "note": "MDFC: land face; redirect ability no goldfish effect",
       "reviewed": "2026-11-19"
+    },
+    "Icon of Ancestry": {
+      "status": "override",
+      "note": "Merfolk anthem; dig ability unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk"
+      }
     },
     "Idol of Oblivion": {
       "status": "override",
@@ -1910,6 +1952,15 @@
         "drain": 1
       }
     },
+    "Reconnaissance Mission": {
+      "status": "override",
+      "note": "draw per creature that connects; cycling unmodeled",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "on": "combat_damage",
+        "draw": 1
+      }
+    },
     "Revel in Riches": {
       "status": "parsed",
       "note": "alt win at 10 Treasures is a goal win condition; opponents' deaths unmodeled",
@@ -2132,6 +2183,11 @@
       "note": "cast trigger fetches any land; kicker exile hits opponents",
       "reviewed": "2026-10-25"
     },
+    "Spirit Water Revival": {
+      "status": "parsed",
+      "note": "draw two; waterbend bonus unmodeled",
+      "reviewed": "2026-11-19"
+    },
     "Spitting Dilophosaurus": {
       "status": "ignored",
       "note": "-1/-1 on ETB/attack to opponents' creatures",
@@ -2147,10 +2203,20 @@
       "note": "sacrificed at upkeep to put a missing enchantment the goal names on top; its {1} cost is ignored",
       "reviewed": "2026-10-01"
     },
+    "Stonybrook Banneret": {
+      "status": "parsed",
+      "note": "islandwalk body; Merfolk/Wizard cost reduction unmodeled",
+      "reviewed": "2026-11-19"
+    },
     "Sublime Epiphany": {
       "status": "parsed",
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Summon: Leviathan": {
+      "status": "parsed",
+      "note": "saga body; non-Merfolk bounce hits opponents only",
+      "reviewed": "2026-11-19"
     },
     "Surrak and Goreclaw": {
       "status": "override",
@@ -2421,6 +2487,18 @@
       "status": "parsed",
       "note": "tutor: any card, to the top; life loss not tracked",
       "reviewed": "2026-10-01"
+    },
+    "Vanquisher's Banner": {
+      "status": "override",
+      "note": "Merfolk anthem; draw per Merfolk spell (creature-only clause approximated by Merfolk spells)",
+      "reviewed": "2026-11-19",
+      "rule": {
+        "anthem": 1,
+        "anthem_type": "Merfolk",
+        "on": "spell_cast",
+        "cast_type": "Merfolk",
+        "draw": 1
+      }
     },
     "Vaultborn Tyrant": {
       "status": "override",
