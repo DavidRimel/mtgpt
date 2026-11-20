@@ -67,7 +67,7 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "haste_outlaws", "shared_animosity", "token_double", "combat_treasures",
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
                      "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste",
-                     "tokens_per_blue_pip", "coat_of_arms")
+                     "tokens_per_blue_pip", "coat_of_arms", "may")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
@@ -223,6 +223,9 @@ class EngineSpec:
     #: Each creature gets +1 for each other creature on the battlefield that
     #: shares a creature type with it (Coat of Arms).
     coat_of_arms: bool = False
+    #: The trigger's draw is optional ("you may draw"): it stops before the
+    #: library falls below the floor a real player would keep (Bident of Thassa).
+    may: bool = False
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":

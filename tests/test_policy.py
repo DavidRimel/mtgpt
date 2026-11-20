@@ -320,3 +320,25 @@ def test_tutor_counts_a_piece_in_hand_as_found():
     s.command_zone = []
     s = apply(s, {"cast": "Demonic Tutor"})
     assert choose(s) == {"tutor": "Piece B"}
+
+
+BIG_ENGINE = card("Big Engine", "Artifact", "", mana_cost="{5}")
+SMALL_ONE = card("Small One", "Artifact", "", mana_cost="{2}")
+SMALL_TWO = card("Small Two", "Artifact", "", mana_cost="{2}")
+SPEND_GOAL = {"archetype": "custom", "thing": "commander", "win": NEVER,
+              "engine": {"Big Engine": {"anthem": 1}, "Small One": {"anthem": 1},
+                         "Small Two": {"anthem": 1}}}
+
+
+def test_a_tier_that_cannot_all_be_cast_spends_on_its_biggest_card_first():
+    # Six mana: the 5-drop and one 2-drop cannot both fit with the other 2-drop;
+    # casting cheapest first would strand the 5-drop.
+    s = rigged(BIG_ENGINE, SMALL_ONE, SMALL_TWO, lands_in_play=6, commander_out=True,
+               hand=["Small One", "Small Two", "Big Engine"], goal=SPEND_GOAL)
+    assert play_out_turn(s)[0] == "Big Engine"
+
+
+def test_a_tier_that_all_fits_still_casts_cheapest_first():
+    s = rigged(BIG_ENGINE, SMALL_ONE, SMALL_TWO, lands_in_play=9, commander_out=True,
+               hand=["Small One", "Small Two", "Big Engine"], goal=SPEND_GOAL)
+    assert play_out_turn(s) == ["Small One", "Small Two", "Big Engine"]

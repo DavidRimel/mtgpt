@@ -240,11 +240,12 @@
     },
     "Bident of Thassa": {
       "status": "override",
-      "note": "draw per creature that connects",
+      "note": "may-draw per creature that connects; stops at the library floor",
       "reviewed": "2026-11-19",
       "rule": {
         "on": "combat_damage",
-        "draw": 1
+        "draw": 1,
+        "may": true
       }
     },
     "Big Score": {
@@ -1379,9 +1380,10 @@
       "reviewed": "2026-11-19"
     },
     "Levitation": {
-      "status": "ignored",
-      "note": "team flying; goldfish has no blockers (still a UU noncreature cast)",
-      "reviewed": "2026-11-19"
+      "status": "override",
+      "note": "team flying irrelevant without blockers; empty rule so the pilot casts it as an engine card (a UU noncreature spell feeds Namor-style triggers)",
+      "reviewed": "2026-11-19",
+      "rule": {}
     },
     "Leyline of Mutation": {
       "status": "parsed",
@@ -1954,11 +1956,12 @@
     },
     "Reconnaissance Mission": {
       "status": "override",
-      "note": "draw per creature that connects; cycling unmodeled",
+      "note": "may-draw per creature that connects; cycling unmodeled",
       "reviewed": "2026-11-19",
       "rule": {
         "on": "combat_damage",
-        "draw": 1
+        "draw": 1,
+        "may": true
       }
     },
     "Revel in Riches": {
@@ -1973,11 +1976,12 @@
     },
     "Rhystic Study": {
       "status": "override",
-      "note": "approx: one card a round from three opponents' taxes",
+      "note": "approx: one card a round from three opponents' taxes (may)",
       "reviewed": "2026-11-19",
       "rule": {
         "on": "upkeep",
-        "draw": 1
+        "draw": 1,
+        "may": true
       }
     },
     "Rise of the Dark Realms": {

@@ -142,6 +142,11 @@ it recovers from disruption (`disruption`).
    of that type (Kindred Discovery). `on: "combat_damage"` fires once per
    creature that connects (Bident of Thassa). `coat_of_arms` gives each
    creature +1 per other creature sharing a creature type with it.
+   `may` makes a trigger's draw optional: it stops at a library of 15
+   (Bident of Thassa, Rhystic Study). Combat-damage triggers do not resolve
+   on a swing that already won. Within a priority tier the pilot casts
+   cheapest first, unless the tier cannot all be paid for this turn: then it
+   casts the most expensive card first and fills in with the rest.
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast

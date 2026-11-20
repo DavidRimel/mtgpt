@@ -98,7 +98,13 @@ def choose(state: GameState) -> dict:
         if rank is not None:
             options.append((rank, state.cards[idx].mana_value, name, kind, action))
     if options:
-        return min(options)[-1]
+        best = min(options)
+        tier_options = [o for o in options if o[0] == best[0]]
+        # When the tier cannot all be paid for this turn, cheapest-first strands
+        # its big card: spend on the biggest first, then fill with the rest.
+        if best[0] != _WINS_NOW and sum(o[1] for o in tier_options) > available_mana(state):
+            return min(tier_options, key=lambda o: (-o[1], o[2]))[-1]
+        return best[-1]
     return {"pass": True}
 
 

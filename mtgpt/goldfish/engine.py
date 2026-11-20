@@ -43,6 +43,8 @@ EXTRA_COMBAT_CAP = 10
 #: Consecrated Sphinx stops drawing once the library would fall below this,
 #: so its triggers never deck you (the user's rule).
 SPHINX_LIBRARY_FLOOR = 15
+#: An optional draw trigger ("you may draw") stops at this library size.
+MAY_DRAW_LIBRARY_FLOOR = SPHINX_LIBRARY_FLOOR
 #: Smothering Tithe Treasures per round: opponents usually pay (the user's rule).
 TITHE_TREASURES_PER_ROUND = 1
 _ANY = frozenset("WUBRG")
@@ -998,7 +1000,8 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
             return
         s.triggers_this_turn += 1
         s.opponent_life_lost += spec.drain * OPPONENTS + spec.damage
-        _draw(s, spec.draw)
+        _draw(s, min(spec.draw, max(0, len(s.library) - MAY_DRAW_LIBRARY_FLOOR))
+              if spec.may else spec.draw)
         _make_treasures(s, spec.treasure)
         if spec.treasure_per_army and _animator_power(s):
             _make_treasures(s, s.army + s.army_spent)
@@ -1454,8 +1457,10 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
         damage *= 2
     s.opponent_life_lost += damage
     s.log.append(f"T{s.turn}: attack for {damage:g}")
-    for perm in hits:
-        _fire(s, "combat_damage", subject=perm)
+    # Opponents at 0 lose before combat-damage triggers resolve.
+    if win_label(s) is None:
+        for perm in hits:
+            _fire(s, "combat_damage", subject=perm)
     if s.combat_treasures:
         _make_treasures(s, len(attackers) + army)
     return attackers

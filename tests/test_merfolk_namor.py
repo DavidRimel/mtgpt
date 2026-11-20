@@ -30,10 +30,10 @@ NAMOR_ENGINE = {"Sea Prince": {"on": "noncreature_cast", "tokens_per_blue_pip": 
                                "token_type": "Merfolk", "power_per_type": "Merfolk"}}
 
 
-def game(*spells, engine=None, commander_out=True, opponent_win=None, **kw):
+def game(*spells, engine=None, commander_out=True, opponent_win=None, win=NEVER, **kw):
     deck = ResolvedDeck(commanders=(NAMOR,),
                         cards=tuple((1, s) for s in spells) + ((99 - len(spells), ISLAND),))
-    goal = {"archetype": "custom", "thing": "commander", "win": NEVER,
+    goal = {"archetype": "custom", "thing": "commander", "win": win,
             "engine": {**NAMOR_ENGINE, **(engine or {})}}
     if opponent_win:
         goal["opponent_win"] = opponent_win
@@ -177,3 +177,24 @@ def test_namor_shares_a_type_with_merfolk_tokens_under_coat_of_arms():
     s = apply(s, PASS)
     # Namor: 3 Merfolk, +2 from the two tokens sharing Merfolk.
     assert s.commander_damage == 3 + 2
+
+
+def test_combat_damage_triggers_do_not_resolve_once_the_damage_has_won():
+    # Opponents at 0 lose before the draw triggers resolve: no decking on the winning swing.
+    s = game(BIDENT, FISH, BEAR, lands_in_play=0, commander_out=False,
+             on_board=["Fish Bident", "Fish Guy", "Blue Bear"],
+             engine={"Fish Bident": {"on": "combat_damage", "draw": 1}},
+             win={"opponent_life_lost": 120})
+    del s.library[1:]  # one card left: two draws would deck
+    s.opponent_life_lost = 120 - 3
+    s = apply(s, PASS)
+    assert s.loss_by is None and s.checkpoints["win"] is not None
+
+
+def test_an_optional_draw_stops_before_the_library_runs_low():
+    s = game(BIDENT, FISH, BEAR, LORD, lands_in_play=0, commander_out=False,
+             on_board=["Fish Bident", "Fish Guy", "Blue Bear", "Fish Lord"],
+             engine={"Fish Bident": {"on": "combat_damage", "draw": 1, "may": True}})
+    del s.library[16:]
+    s = apply(s, PASS)
+    assert len(s.library) == 15 - 1  # one optional draw down to the floor, then next turn's draw
