@@ -896,6 +896,15 @@
       "note": "draws the library, puts one back; auto pilot casts it only when the round wins",
       "reviewed": "2026-10-01"
     },
+    "Esper Sentinel": {
+      "status": "override",
+      "note": "draw when an opponent casts their first noncreature spell each turn unless they pay 1; estimated 1 per round",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
+    },
     "Etali, Primal Conqueror // Etali, Primal Sickness": {
       "status": "override",
       "note": "approx: free casts off library tops as one card of value",
@@ -2358,6 +2367,15 @@
         "wheel": true
       }
     },
+    "Rent Is Due": {
+      "status": "override",
+      "note": "end step: tap two untapped creatures/Treasures to draw (Vihaan's vigilance keeps the army untapped); estimated 1 card per round",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
+    },
     "Rev, Tithe Extractor": {
       "status": "override",
       "note": "Treasure + exiled card to cast, once per combat that connects; attack deathtouch grant not modeled",
@@ -2966,6 +2984,15 @@
         "treasure": 1
       }
     },
+    "Trouble in Pairs": {
+      "status": "override",
+      "note": "draws on opponents' 2nd spell/2nd draw/2+ attackers; estimated 1 per round (conservative); extra-turn skip not modeled",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
+    },
     "Unexpected Windfall": {
       "status": "parsed",
       "note": "draw 2 + 2 Treasures; discard cost unmodeled",
@@ -3099,6 +3126,15 @@
       "status": "parsed",
       "note": "artifact/enchantment removal held for answers",
       "reviewed": "2026-12-02"
+    },
+    "Wedding Announcement // Wedding Festivity": {
+      "status": "override",
+      "note": "end step: draw if you attacked with 2+ creatures, else a 1/1 Human; modeled as a token per round; flip to Wedding Festivity (+1/+1 anthem) after 3 turns not modeled",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "tokens": 1
+      }
     },
     "Wheel of Fortune": {
       "status": "override",
