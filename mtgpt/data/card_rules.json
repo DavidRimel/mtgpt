@@ -2675,6 +2675,15 @@
         "copy_counters": 1
       }
     },
+    "Species Specialist": {
+      "status": "override",
+      "note": "name Assassin: every animated Treasure that dies draws (sacrificed for mana while a creature, Skullclamp chains, blocks); estimated 1 card per round, real yield scales with Treasures spent",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "draw": 1
+      }
+    },
     "Spirit Water Revival": {
       "status": "override",
       "note": "draw two; waterbend 6 (tap sick creatures/artifacts, spare mana): shuffle graveyard in, draw seven; exiles itself",
@@ -2817,6 +2826,16 @@
       "status": "parsed",
       "note": "protection that survives a wipe",
       "reviewed": "2026-10-01"
+    },
+    "Tataru Taru": {
+      "status": "override",
+      "note": "ETB draw (opponent may draw); Treasure (tapped) once each turn when an opponent draws off their turn; estimated 1 per round",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1,
+        "draw_once": 1
+      }
     },
     "Teferi's Protection": {
       "status": "parsed",
