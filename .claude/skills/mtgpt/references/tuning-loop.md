@@ -74,9 +74,14 @@ log the rejection and number the next try as the next version.
    role's count against its target.
 6. One swap at a time; pairs only when the cards need each other.
 7. Once per checkpoint round, test ±1 land the same way.
-8. **Checkpoint** after 10 swaps tried or 3 non-keeps in a row: show the best
+8. **Every 10 versions, pilot 5 games yourself** (v10, v20, …) with the best version
+   (`goldfish-new --seed <s> --game N` + `goldfish-step`, `references/goldfish.md`):
+   play the lines a real player would, then report what won, what stalled, which cards
+   sat dead and which carried. Don't lean on the sim alone — let these games steer the
+   next swaps, and log them with `project log`.
+9. **Checkpoint** after 10 swaps tried or 3 non-keeps in a row: show the best
    version's scorecard against the round's starting one, the kept swaps and why,
-   sim gaps hit; ask continue, change direction, or stop.
+   the piloted games' takeaways, sim gaps hit; ask continue, change direction, or stop.
 
 ## Finishing
 
