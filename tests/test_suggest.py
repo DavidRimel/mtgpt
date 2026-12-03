@@ -331,8 +331,9 @@ def test_a_game_changers_outage_is_named_in_degraded():
         transport=FakeTransport(
             load("collection_sample_deck.json"), {"data": [], "has_more": False},
             {"data": [_RHYSTIC_STUDY], "not_found": []},
-            # The Game Changers search itself fails, after candidates resolved fine.
-            OSError("Game Changers search down"),
+            # The Game Changers search itself fails, after candidates resolved fine,
+            # on the first try and every retry.
+            *[OSError("Game Changers search down")] * 4,
         ),
         sleep=lambda _: None,
     )

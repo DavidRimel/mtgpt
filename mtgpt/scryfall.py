@@ -11,7 +11,10 @@ requests. We send a real User-Agent and use the polite end of that range.
 from __future__ import annotations
 
 import json
+import os
+import pathlib
 import re
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -29,10 +32,15 @@ COLLECTION_BATCH_SIZE = 75
 #: Scryfall's requested courtesy delay between requests, in seconds.
 REQUEST_DELAY = 0.1
 
-#: A 429 (rate limited) is retried this many times, waiting RATE_LIMIT_BACKOFF
-#: seconds and doubling each time, before the error is passed on.
+#: A transient failure (429 rate limit, 5xx, timeout, dropped connection) is
+#: retried this many times, waiting RATE_LIMIT_BACKOFF seconds and doubling each
+#: time, before the error is passed on.
 RATE_LIMIT_RETRIES = 3
 RATE_LIMIT_BACKOFF = 1.0
+
+#: How long cached card data and the Game Changers list stay fresh, in seconds.
+CARD_TTL = 7 * 24 * 3600
+GAME_CHANGERS_TTL = 24 * 3600
 
 #: Maximum pages for paginated endpoints before raising an error.
 MAX_GAME_CHANGER_PAGES = 20
@@ -156,13 +164,86 @@ def card_from_json(payload: dict, *, game_changers: frozenset[str]) -> Card:
     )
 
 
-class ScryfallClient:
-    """Thin Scryfall wrapper with batching and courtesy delays."""
+def _default_cache_dir() -> pathlib.Path:
+    return pathlib.Path(os.environ.get("MTGPT_CACHE_DIR")
+                        or pathlib.Path.home() / ".cache" / "mtgpt")
 
-    def __init__(self, transport: Transport | None = None, sleep=time.sleep):
+
+class CardCache:
+    """Card payloads and the Game Changers list on disk, so repeat runs (a
+    tuning loop judges two whole decks per swap) barely touch Scryfall. Cards
+    keep for CARD_TTL, the Game Changers list for GAME_CHANGERS_TTL. Names
+    Scryfall could not find are never cached. A corrupt or unwritable cache is
+    treated as empty: the cache only ever saves requests."""
+
+    def __init__(self, directory: pathlib.Path | str | None = None, clock=time.time):
+        self._dir = pathlib.Path(directory) if directory is not None else _default_cache_dir()
+        self._clock = clock
+        self._cards: dict | None = None
+
+    def _load(self, name: str) -> dict:
+        try:
+            return json.loads((self._dir / name).read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def _save(self, name: str, data: dict) -> None:
+        try:
+            self._dir.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=self._dir, suffix=".tmp")
+            with os.fdopen(fd, "w") as handle:
+                json.dump(data, handle)
+            os.replace(tmp, self._dir / name)
+        except OSError:
+            pass
+
+    def card(self, identifier: str) -> dict | None:
+        if self._cards is None:
+            self._cards = self._load("cards.json")
+        entry = self._cards.get(identifier.casefold())
+        if entry is None or self._clock() - entry["t"] > CARD_TTL:
+            return None
+        return entry["card"]
+
+    def store_cards(self, payloads: Sequence[dict]) -> None:
+        if not payloads:
+            return
+        cards = self._load("cards.json")  # re-read: another run may have added cards
+        now = self._clock()
+        for key, payload in _index_by_name(payloads).items():
+            if key:
+                cards[key] = {"t": now, "card": payload}
+        self._cards = cards
+        self._save("cards.json", cards)
+
+    def game_changers(self) -> frozenset[str] | None:
+        entry = self._load("game_changers.json")
+        if not entry or self._clock() - entry.get("t", 0) > GAME_CHANGERS_TTL:
+            return None
+        return frozenset(entry["names"])
+
+    def store_game_changers(self, names: frozenset[str]) -> None:
+        self._save("game_changers.json", {"t": self._clock(), "names": sorted(names)})
+
+
+def _transient(exc: Exception) -> bool:
+    """Worth retrying: rate limits, server errors, timeouts, dropped connections."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code == 429 or exc.code >= 500
+    return isinstance(exc, (urllib.error.URLError, OSError))
+
+
+class ScryfallClient:
+    """Thin Scryfall wrapper with batching, courtesy delays, retries and a
+    card cache. The cache is on by default only for the real network
+    transport, so tests with a fake transport never read or write it."""
+
+    def __init__(self, transport: Transport | None = None, sleep=time.sleep,
+                 cache: CardCache | None = None):
         self._transport = transport or _http_transport
         self._sleep = sleep
         self._made_request = False
+        self._cache = cache if cache is not None else (CardCache() if transport is None else None)
 
     def _request(self, url: str, payload: dict | None = None) -> dict:
         """Perform a request, honoring Scryfall's courtesy delay across calls.
@@ -178,8 +259,8 @@ class ScryfallClient:
                 if payload is not None:
                     return self._transport(url, payload)
                 return self._transport(url)
-            except urllib.error.HTTPError as exc:
-                if exc.code != 429 or attempt == RATE_LIMIT_RETRIES:
+            except (urllib.error.URLError, OSError) as exc:
+                if not _transient(exc) or attempt == RATE_LIMIT_RETRIES:
                     raise
                 self._sleep(RATE_LIMIT_BACKOFF * 2 ** attempt)
 
@@ -199,6 +280,15 @@ class ScryfallClient:
         """
         found: list[dict] = []
         missing: list[str] = []
+        if self._cache is not None:
+            uncached = []
+            for name in names:
+                hit = self._cache.card(collection_identifier(name))
+                if hit is None:
+                    uncached.append(name)
+                elif hit not in found:
+                    found.append(hit)
+            names = uncached
 
         for index in range(0, len(names), COLLECTION_BATCH_SIZE):
             batch = names[index : index + COLLECTION_BATCH_SIZE]
@@ -214,6 +304,8 @@ class ScryfallClient:
             except (urllib.error.URLError, OSError) as exc:
                 raise SourceUnavailable("Scryfall", str(exc)) from exc
             found.extend(body.get("data") or ())
+            if self._cache is not None:
+                self._cache.store_cards(body.get("data") or ())
             for entry in body.get("not_found") or ():
                 reported = entry.get("name", "<unknown>")
                 missing.append(as_written.get(reported.casefold(), reported))
@@ -228,6 +320,8 @@ class ScryfallClient:
 
         WotC revises this list, so it is fetched rather than hardcoded.
         """
+        if self._cache is not None and (cached := self._cache.game_changers()) is not None:
+            return cached
         names: set[str] = set()
         url = f"{API}/cards/search?q=is%3Agamechanger&unique=cards"
         pages = 0
@@ -244,6 +338,8 @@ class ScryfallClient:
                 if name:
                     names.add(name.casefold())
             url = body.get("next_page") if body.get("has_more") else None
+        if self._cache is not None:
+            self._cache.store_game_changers(frozenset(names))
         return frozenset(names)
 
     def search(

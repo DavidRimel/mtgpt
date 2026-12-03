@@ -444,3 +444,104 @@ def test_rate_limit_gives_up_after_three_retries():
     with pytest.raises(SourceUnavailable):
         client.game_changers()
     assert sleeps == [1.0, 2.0, 4.0]
+
+
+# --- Transient failures and the on-disk cache ----------------------------------
+
+from mtgpt.scryfall import CardCache
+
+
+class FailingTransport:
+    """Raises `error` for the first `fails` calls, then returns `response`."""
+
+    def __init__(self, fails, error, response):
+        self.fails, self.error, self.response, self.calls = fails, error, response, 0
+
+    def __call__(self, url, payload=None):
+        self.calls += 1
+        if self.calls <= self.fails:
+            raise self.error
+        return self.response
+
+
+def test_a_timeout_is_retried_with_backoff():
+    sleeps = []
+    transport = FailingTransport(2, TimeoutError("The read operation timed out"),
+                                 load("game_changers.json"))
+    client = ScryfallClient(transport=transport, sleep=sleeps.append)
+    assert client.game_changers()
+    assert transport.calls == 3
+    assert sleeps == [1.0, 2.0]
+
+
+def test_a_server_error_is_retried():
+    error = urllib.error.HTTPError("u", 503, "Service Unavailable", {}, None)
+    transport = FailingTransport(1, error, load("game_changers.json"))
+    client = ScryfallClient(transport=transport, sleep=lambda s: None)
+    assert client.game_changers()
+    assert transport.calls == 2
+
+
+def test_a_not_found_status_is_not_retried():
+    error = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+    transport = FailingTransport(5, error, {})
+    client = ScryfallClient(transport=transport, sleep=lambda s: None)
+    with pytest.raises(SourceUnavailable):
+        client.game_changers()
+    assert transport.calls == 1
+
+
+def _sol_ring():
+    return {"object": "card", "name": "Sol Ring", "mana_cost": "{1}", "cmc": 1.0,
+            "type_line": "Artifact", "oracle_text": "{T}: Add {C}{C}.", "color_identity": [],
+            "colors": [], "legalities": {"commander": "legal"}, "produced_mana": ["C"],
+            "layout": "normal", "prices": {"usd": "1.00"}, "keywords": []}
+
+
+def test_cached_cards_are_not_requested_again(tmp_path):
+    now = [1000.0]
+    cache = CardCache(tmp_path, clock=lambda: now[0])
+    first = FakeTransport({"data": [_sol_ring()], "not_found": []})
+    found, _ = ScryfallClient(transport=first, sleep=lambda s: None, cache=cache).collection(["Sol Ring"])
+    assert [c["name"] for c in found] == ["Sol Ring"]
+    second = FakeTransport()  # any request would fail the test
+    again = CardCache(tmp_path, clock=lambda: now[0] + 60)
+    found, _ = ScryfallClient(transport=second, sleep=lambda s: None, cache=again).collection(["sol ring"])
+    assert [c["name"] for c in found] == ["Sol Ring"]
+    assert second.calls == []
+
+
+def test_cached_cards_expire(tmp_path):
+    cache = CardCache(tmp_path, clock=lambda: 0.0)
+    ScryfallClient(transport=FakeTransport({"data": [_sol_ring()], "not_found": []}),
+                   sleep=lambda s: None, cache=cache).collection(["Sol Ring"])
+    later = CardCache(tmp_path, clock=lambda: 8 * 24 * 3600.0)
+    transport = FakeTransport({"data": [_sol_ring()], "not_found": []})
+    ScryfallClient(transport=transport, sleep=lambda s: None, cache=later).collection(["Sol Ring"])
+    assert len(transport.calls) == 1
+
+
+def test_missing_names_are_never_cached(tmp_path):
+    cache = CardCache(tmp_path, clock=lambda: 0.0)
+    client = ScryfallClient(transport=FakeTransport({"data": [], "not_found": [{"name": "Nope"}]}),
+                            sleep=lambda s: None, cache=cache)
+    with pytest.raises(UnresolvedCards):
+        client.collection(["Nope"])
+    transport = FakeTransport({"data": [], "not_found": [{"name": "Nope"}]})
+    with pytest.raises(UnresolvedCards):
+        ScryfallClient(transport=transport, sleep=lambda s: None,
+                       cache=CardCache(tmp_path, clock=lambda: 1.0)).collection(["Nope"])
+    assert len(transport.calls) == 1
+
+
+def test_the_game_changers_list_is_cached_for_a_day(tmp_path):
+    ScryfallClient(transport=FakeTransport(load("game_changers.json")), sleep=lambda s: None,
+                   cache=CardCache(tmp_path, clock=lambda: 0.0)).game_changers()
+    quiet = FakeTransport()
+    names = ScryfallClient(transport=quiet, sleep=lambda s: None,
+                           cache=CardCache(tmp_path, clock=lambda: 3600.0)).game_changers()
+    assert names and quiet.calls == []
+    stale = FakeTransport(load("game_changers.json"))
+    ScryfallClient(transport=stale, sleep=lambda s: None,
+                   cache=CardCache(tmp_path, clock=lambda: 2 * 24 * 3600.0)).game_changers()
+    assert len(stale.calls) == 1
