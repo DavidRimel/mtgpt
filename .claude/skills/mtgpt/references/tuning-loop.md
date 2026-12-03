@@ -51,7 +51,9 @@ A swap that takes a category (draw, ramp, removal, wipes, protection, lands) bel
 audit minimum, unless the old list was already at or below that count, comes back `rejected` with no
 sim: pick the cut from a category with room, or swap within the category. The deck's
 own roles (`roles.json`) work the same way: rank adds by which roles are `low` and cuts
-from roles that are `high`, and tag the card coming in (`untagged: <name>` in
+from roles that are `high`. The user cuts single-role cards first: take cuts from the top
+of `project roles`' `per_card` table (fewest roles) among cards whose `holds` is empty,
+using `card_impact` only to break ties, and tag the card coming in (`untagged: <name>` in
 `floors.warnings` means it was not) before the next swap. `classify`
 the cut and the card coming in before saving; a `rejected` version stays saved, so
 log the rejection and number the next try as the next version.
@@ -84,7 +86,8 @@ log the rejection and number the next try as the next version.
    `references/goldfish.md`) and report where your line beat or lost to the
    heuristic on the same deal. A big gap is a likely heuristic blind spot: log it.
 3. Final report: best version against `v1`, every kept swap and why, sim gaps,
-   and the list in paste-ready form for Moxfield/Archidekt import.
+   and the list in paste-ready form for Moxfield/Archidekt import —
+   `python3 -m mtgpt.cli project export <slug>` prints it with each card's tags.
 4. `project stage <slug> finish`.
 
 ## Noise floor

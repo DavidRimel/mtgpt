@@ -55,7 +55,12 @@ then use `python3.12` wherever this skill says `python3`. Do not continue on an 
    (`references/goldfish.md`). Add `"target_round"` only if the user wants other than the
    bracket default (1–2 → 7, 3 → 5, 4 → 4, 5 → 3). Show it; confirm. Combat is walled
    from turn 4 by default (only evasion connects; menace through 6) — the user's own rule.
-6. **Roles:** from what the deck aims to do, propose its own roles with target ranges
+6. **Roles:** the user tags cards by role in Moxfield. When the deck came from Moxfield,
+   read its `authorTags` (same api2 v3 JSON as the list) and write the list with tags
+   (`1 Card #tag #tag two`) to a scratch file, then
+   `python3 -m mtgpt.cli project tags-import <slug> --file <file>`: the user's tag names
+   become the roles. Agree target ranges with the user (`"target": null` until then).
+   Otherwise, from what the deck aims to do, propose its own roles with target ranges
    (Vihaan: passive Treasure engines 6–8, Treasure evasion 4–6, army protection…) next to
    the standard ones (draw, removal, protection, creatures…). With the user's OK write
    `decks/<slug>/roles.json` and tag every nonland card (multi-role cards carry several;
