@@ -149,7 +149,14 @@ it recovers from disruption (`disruption`).
    casts the most expensive card first and fills in with the rest.
    With an `opponent_win` rule, from the round before `from_turn` the last
    answer to a win attempt in hand is not spent on disruption (commander
-   removal, a wipe): losing the commander beats losing the game.
+   removal, a wipe): losing the commander beats losing the game. An answer to
+   a win attempt is cast on the opponents' turn from the lands and Treasures
+   you left untapped; from that same round the pilot keeps the cheapest held
+   answer's mana open (and buys no extra combat that would spend it) unless a
+   cast wins now. Short of lethal, the commander or a Treasure animator is
+   never sent into a block that kills it. With a Treasure engine out a tutor
+   takes a token doubler first; with an army out and no extra-combat source,
+   an extra-combat card.
    **Blockers** (goal field `blockers`: a list of bands
    `{"from_turn": 4, "count": [2, 5], "power": 2}`): each round every
    opponent has a rolled number of blockers of that power. Flying and

@@ -17,7 +17,7 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, _alt_costs, apply, available_mana, devotion_to_blue, find_card,
+from .engine import (GameState, _alt_costs, answer_reserve, apply, available_mana, devotion_to_blue, find_card,
                      legal_actions, production, removal_engines, win_label)
 from .mana import parse_cost
 
@@ -74,6 +74,7 @@ def choose(state: GameState) -> dict:
     # A creature that can be blitzed is blitzed — haste, a swing, a card when it
     # dies — unless the goal marks it worth keeping.
     blitzable = {a["blitz"] for a in legal if "blitz" in a}
+    reserve = 0 if state.looking_ahead else answer_reserve(state)
     options = []
     for action in legal:
         kind = next((k for k in _CASTS if k in action), None)
@@ -90,6 +91,9 @@ def choose(state: GameState) -> dict:
         if not _mass_reanimate_worth_it(state, idx):
             continue
         rank = tier(state, idx)
+        if (rank not in (None, "hold") and reserve
+                and _cost(state, idx) > available_mana(state) - reserve):
+            continue  # keep mana up for the held answer
         if rank == "hold":
             # A look-ahead never nests another: inside one, held cards stay held.
             if not state.looking_ahead and _wins_if_cast(state, action):
@@ -106,6 +110,13 @@ def choose(state: GameState) -> dict:
             return min(tier_options, key=lambda o: (-o[1], o[2]))[-1]
         return best[-1]
     return {"pass": True}
+
+
+def _cost(state: GameState, idx: int) -> int:
+    """Mana a card costs to cast now, commander tax included."""
+    card = state.cards[idx]
+    generic, pips = parse_cost(card.mana_cost)
+    return generic + len(pips) + state.tax.get(idx, 0)
 
 
 #: Actions that cast a card.
@@ -255,6 +266,24 @@ def _hold_commander_for_kill(state: GameState, cmd: int) -> bool:
     return next_turn >= need
 
 
+def _multipliers(state: GameState, offered: set) -> list[str]:
+    """With a Treasure engine out, a token doubler multiplies it; with an army
+    out and no extra-combat source, an extra combat swings it again."""
+    def spec_of(name):
+        return state.goal.engine_for(name)
+
+    board = [spec_of(p.name) for p in state.battlefield if p.card is not None]
+    board = [b for b in board if b is not None]
+    names = sorted(n for n in offered if n is not None and spec_of(n) is not None)
+    out = []
+    if any(b.treasure and b.on is not None for b in board):
+        out += [n for n in names if spec_of(n).token_double or spec_of(n).treasure_extra]
+    animated = any(b.animate_treasures for b in board)
+    if animated and state.treasures >= 3 and not any(b.extra_combat for b in board):
+        out += [n for n in names if spec_of(n).extra_combat]
+    return out
+
+
 def _answer_needed(state: GameState, offered: set) -> list[str]:
     """With an opponent's win attempt due by next round and no answer held, a
     tutor finds one first — free answers before ones that cost mana."""
@@ -398,6 +427,7 @@ def _tutor_choice(state: GameState, legal: list[dict]) -> dict:
     offered = {a["tutor"] for a in legal}
     present = {p.name for p in state.battlefield} | {state.cards[i].name for i in state.hand}
     wanted = (_answer_needed(state, offered) + _combo_halves(state) + _closest_combo(state, offered)
+              + _multipliers(state, offered)
               + list(_plan_names(state))
               + [name for name, _ in state.goal.engine])
     for name in wanted:

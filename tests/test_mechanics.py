@@ -636,7 +636,8 @@ def test_oracle_and_consultation_are_held_with_a_full_library():
 def test_pact_is_the_last_answer_spent():
     goal = {"archetype": "custom", "thing": "commander", "win": NEVER, "opponent_win": {"from_turn": 2}}
     from simdeck import COUNTERSPELL
-    s = rigged(source=five_color(PACT, COUNTERSPELL), land="Prism Land", lands_in_play=1,
+    # Two lands left untapped: answers are cast from open mana on the opponents' turn.
+    s = rigged(source=five_color(PACT, COUNTERSPELL), land="Prism Land", lands_in_play=2,
                hand=["Pact of Negation", "Counterspell"], goal=goal)
     s.command_zone = []
     s = apply(s, PASS)

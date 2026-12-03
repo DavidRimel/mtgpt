@@ -505,6 +505,27 @@ def held_counts(state: GameState) -> dict[str, int]:
     return counts
 
 
+def answer_reserve(state: GameState) -> int:
+    """Mana to keep untapped for the cheapest held answer to an opponent's win
+    attempt, from the round before attempts can begin; 0 when none is needed."""
+    rule = state.goal.opponent_win
+    if rule is None or state.turn < rule.from_turn - 1:
+        return 0
+    if "removal" in rule.answers and removal_engines(state):
+        return 0
+    kinds = set()
+    if "removal" in rule.answers:
+        kinds |= {"removal", "sweeper"}
+    if "counterspell" in rule.answers:
+        kinds.add("counterspell")
+    costs = []
+    for i in state.hand:
+        if state.cards[i].effect.held & kinds:
+            generic, pips = parse_cost(state.cards[i].mana_cost)
+            costs.append(generic + len(pips))
+    return min(costs, default=0)
+
+
 def removal_engines(state: GameState) -> list[Permanent]:
     """Repeatable removal engines (goal `removal_engine`) on the battlefield."""
     out = []
@@ -1338,6 +1359,12 @@ def _opponent_win_attempt(s: GameState) -> None:
     # A pact is spent last: its upkeep cost can lose the game.
     for idx in sorted(s.hand, key=lambda i: bool(s.cards[i].effect.pact_cost)):
         if s.cards[idx].effect.held & wanted:
+            # Cast on the opponents' turn, from what you left untapped.
+            units = _units(s)
+            plan = plan_payment(units, *parse_cost(s.cards[idx].mana_cost))
+            if plan is None:
+                continue
+            _spend(s, plan, units)
             _spend_answer(s, idx, due_now=True)
             s.win_attempts.append({"turn": s.turn, "stopped": True, "by": s.cards[idx].name})
             s.log.append(f"T{s.turn}: opponent's win attempt stopped by {s.cards[idx].name}")
@@ -1613,6 +1640,8 @@ def _extra_combat_worth_it(s: GameState, source: tuple[str, int | None, int | No
     _sac_for_lethal(trial)
     if win_label(trial) is not None:
         return True
+    if available_mana(trial) < answer_reserve(s):
+        return False  # keep the answer's mana up
     gain = trial.opponent_life_lost - s.opponent_life_lost
     lost = max(0, s.treasures - trial.treasures)
     return gain > lost * _treasure_attack(s, s.treasures)
@@ -1863,15 +1892,33 @@ def _declare_attacks(s: GameState, units: list[_Striker]):
         return units, [(_unblocked_damage(u), False) for u in units]
     every = _outcome(units, count, power)
     need = {id(u): 2 if u.menace else 1 for u in units}
-    safe = [u for u in units if u.evasive or u.walking or not _blocked(u, need[id(u)], power)[1]]
-    some = _outcome(safe, count, power)
-    dealt_every = sum(d for d, _ in every)
-    dealt_some = sum(d for d, _ in some)
-    lost = sum(u.power for u, (_, dies) in zip(units, every) if dies)
-    if (s.opponent_life_lost + dealt_every >= 40 * OPPONENTS
-            or dealt_every - dealt_some >= lost):
+    survives = {id(u): u.evasive or u.walking or not _blocked(u, need[id(u)], power)[1]
+                for u in units}
+    if s.opponent_life_lost + sum(d for d, _ in every) >= 40 * OPPONENTS:
         return units, every
+    # Short of lethal, the commander (or a Treasure animator) never walks into a
+    # block that kills it: losing Vihaan mid-turn switches the whole army off.
+    doomed = {id(u) for u, (_, dies) in zip(units, every)
+              if dies and u.perm is not None and _precious(s, u.perm)}
+    most = [u for u in units if id(u) not in doomed]
+    safe = [u for u in units if survives[id(u)]]
+    many = _outcome(most, count, power)
+    some = _outcome(safe, count, power)
+    dealt_many = sum(d for d, _ in many)
+    dealt_some = sum(d for d, _ in some)
+    lost = sum(u.power for u, (_, dies) in zip(most, many) if dies)
+    if dealt_many - dealt_some >= lost:
+        return most, many
     return safe, some
+
+
+def _precious(s: GameState, perm: Permanent) -> bool:
+    """A creature whose death costs far more than its power: a commander, or
+    whatever animates the Treasure army."""
+    if perm.card is not None and s.cards[perm.card].is_commander:
+        return True
+    spec = s.goal.engine_for(s.cards[_face(perm)].name) if _face(perm) is not None else None
+    return spec is not None and bool(spec.animate_treasures)
 
 
 def _late_reason(s: GameState) -> str:
