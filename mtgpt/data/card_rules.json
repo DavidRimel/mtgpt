@@ -2595,10 +2595,10 @@
     },
     "Skullclamp": {
       "status": "override",
-      "note": "clamp an animated Treasure post-combat and spend it: est. one clamp (draw 2) per combat; equip 1 paid on cast",
-      "reviewed": "2026-10-16",
+      "note": "post-combat main: clamp an animated Treasure (still a creature until end of turn), sac it for mana (draw 2), that mana pays the next equip — every Treasure after the first is 2 cards. Modeled as a conservative 2 cards per turn whether or not anything attacked (walled boards still animate); real yield scales with Treasures spent",
+      "reviewed": "2026-12-03",
       "rule": {
-        "on": "attack",
+        "on": "upkeep",
         "draw": 2,
         "equip": 1
       }
