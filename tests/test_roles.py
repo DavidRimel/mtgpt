@@ -176,3 +176,13 @@ def test_export_list_writes_each_cards_tags_in_moxfield_form():
     assert export_list(text, roles).splitlines() == [
         "1 Treasure Boss *CMDR*", "1 Smothering Tithe #treasure engine #draw", "1 Bear",
         "30 Forest"]
+
+
+def test_an_imported_tag_named_like_a_standard_role_counts_only_hand_tags():
+    data = merge_tags(None, parse("1 Treasure Box #ramp\n1 Bear\n").entries)
+    assert data["roles"]["ramp"] == {"target": None, "standard": False}
+    roles = load_roles(data)
+    report = count_roles(deck(BOX, BEAR, TITHE), roles)
+    assert by_name(report)["ramp"].count == 1
+    box = next(r for r in report["per_card"] if r["card"] == "Treasure Box")
+    assert box["roles"] == ["ramp"]

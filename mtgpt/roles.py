@@ -85,16 +85,16 @@ def load_roles(data) -> Roles:
         if "target" not in spec:
             raise RolesError(f"{where}.target", "is required: [min, max], or null for none yet")
         target = spec["target"]
+        standard = name in STANDARD_ROLES and spec.get("standard", True) is not False
         if target is None:
-            roles.append(Role(name, None, name in STANDARD_ROLES, str(spec.get("why", ""))))
+            roles.append(Role(name, None, standard, str(spec.get("why", ""))))
             continue
         if (not isinstance(target, list) or len(target) != 2
                 or not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0
                            for n in target)
                 or target[0] > target[1]):
             raise RolesError(f"{where}.target", "must be [min, max], whole numbers, min <= max")
-        roles.append(Role(name, (target[0], target[1]), name in STANDARD_ROLES,
-                          str(spec.get("why", ""))))
+        roles.append(Role(name, (target[0], target[1]), standard, str(spec.get("why", ""))))
     known = {r.name for r in roles if not r.standard}
     raw_cards = data.get("cards", {})
     if not isinstance(raw_cards, dict):
@@ -128,12 +128,14 @@ def _custom_tags(card: Card, roles: Roles) -> tuple[str, ...] | None:
 
 def _standard_cards(deck: ResolvedDeck, tags: dict[str, frozenset[Function]],
                     roles: Roles) -> dict[str, list]:
+    custom = {r.name for r in roles.custom}
     out: dict[str, list] = {}
     for qty, card in deck.cards:
         names = {f.value for f in tags.get(card.name, frozenset())}
         if "Creature" in card.front_type_line:
             names.add("creatures")
-        names.update(t for t in (_custom_tags(card, roles) or ()) if t in STANDARD_ROLES)
+        names.update(t for t in (_custom_tags(card, roles) or ())
+                     if t in STANDARD_ROLES and t not in custom)
         for name in sorted(names):
             out.setdefault(name, []).append((qty, card.name))
     return out
@@ -181,6 +183,7 @@ def _per_card(deck: ResolvedDeck, roles: Roles, tags: dict[str, frozenset[Functi
         auto = {f.value for f in tags.get(card.name, frozenset())} & STANDARD_ROLES
         if "Creature" in card.front_type_line:
             auto.add("creatures")
+        auto -= {r.name for r in roles.custom}  # the user's own role of that name wins
         names += sorted(auto - set(names))
         rows.append({"card": card.name, "roles": names, "count": len(names),
                      "holds": [n for n in names if n in at_min]})
@@ -198,7 +201,9 @@ def merge_tags(data: dict | None, entries) -> dict:
         if not entry.tags:
             continue
         for tag in entry.tags:
-            out["roles"].setdefault(tag, {"target": None})
+            # The user's tag is their own role, even when it shares a standard name.
+            out["roles"].setdefault(tag, {"target": None, "standard": False}
+                                    if tag in STANDARD_ROLES else {"target": None})
         out["cards"].pop(known.get(entry.name.casefold(), entry.name), None)
         out["cards"][entry.name] = list(entry.tags)
     return out
