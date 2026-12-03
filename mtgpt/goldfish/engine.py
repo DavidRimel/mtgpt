@@ -729,6 +729,13 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
         _draw(s, spec.waterbend_draw)
     else:
         _draw(s, effect.draw_once)
+    if spec is not None and spec.wheel:
+        s.graveyard.extend(s.hand)
+        s.hand = []
+        _draw(s, 7)
+        s.log.append(f"T{s.turn}: wheel {card.name}")
+        for _ in range(OPPONENTS * 7):
+            _fire(s, "opponent_draw")
     if spec is not None and spec.clear_blockers and s.blocker_rolls.get(s.turn):
         rolls = s.blocker_rolls[s.turn]
         s.blocker_rolls[s.turn] = rolls[:1] + (0,) * (len(rolls) - 1)  # the blue opponent keeps theirs
@@ -2181,6 +2188,10 @@ def _reanimation_possible(s: GameState, card: CardInfo) -> bool:
     if spec is not None and spec.copy_token:
         # Legal with any creature to target; a legendary copy may not stay.
         return any(p.is_creature and _face(p) is not None for p in s.battlefield)
+    if spec is not None and spec.wheel:
+        payoff = any(other.on == "opponent_draw" or other.also_on == "opponent_draw"
+                     for _, other in _board_specs(s))
+        return payoff or len(s.hand) - 1 <= 2
     if spec is None or spec.on is not None:
         return True
     if spec.sac_cost and len(_sac_fodder(s)) < spec.sac_cost:

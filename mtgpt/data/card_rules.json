@@ -1085,6 +1085,15 @@
       "note": "taps for three mana of one color",
       "reviewed": "2026-11-23"
     },
+    "Gleaming Splendor": {
+      "status": "override",
+      "note": "Treasure per opponent's 2nd draw each turn; estimated 1 per round (conservative, like Monologue Tax)",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
+    },
     "Goblin Bombardment": {
       "status": "override",
       "note": "sac a creature: 1 damage; flings animated Treasures a replacer returns, and adds reach to lethal",
@@ -1185,8 +1194,8 @@
     },
     "Grim Tutor": {
       "status": "parsed",
-      "note": "tutor: any card; life loss not tracked",
-      "reviewed": "2026-10-01"
+      "note": "tutor any card to hand",
+      "reviewed": "2026-12-02"
     },
     "Gruul Signet": {
       "status": "parsed",
@@ -1317,6 +1326,11 @@
         "draw": 1
       }
     },
+    "Idyllic Tutor": {
+      "status": "parsed",
+      "note": "tutor an enchantment to hand",
+      "reviewed": "2026-12-02"
+    },
     "Ignoble Hierarch": {
       "status": "parsed",
       "note": "dork, B/R/G; exalted not modeled",
@@ -1374,6 +1388,11 @@
     "Inkshield": {
       "status": "ignored",
       "note": "fog against opponents' attacks; nothing in a goldfish",
+      "reviewed": "2026-12-02"
+    },
+    "Insatiable Avarice": {
+      "status": "parsed",
+      "note": "spree tutor to top; draw mode not modeled",
       "reviewed": "2026-12-02"
     },
     "Inspired Tinkering": {
@@ -2167,6 +2186,11 @@
         "treasure": 1
       }
     },
+    "Rain of Riches": {
+      "status": "parsed",
+      "note": "2 Treasures on entry; Treasure-spell cascade not modeled",
+      "reviewed": "2026-12-02"
+    },
     "Rakdos Signet": {
       "status": "parsed",
       "note": "net one of B/R per turn",
@@ -2230,6 +2254,14 @@
       "status": "ignored",
       "note": "redirects an opponent's spell; nothing in a goldfish",
       "reviewed": "2026-12-02"
+    },
+    "Reforge the Soul": {
+      "status": "override",
+      "note": "each player discards and draws 7; miracle cost not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "wheel": true
+      }
     },
     "Rev, Tithe Extractor": {
       "status": "override",
@@ -2468,9 +2500,14 @@
       }
     },
     "Smothering Tithe": {
-      "status": "parsed",
-      "note": "1 Treasure per round (user's assumption: opponents usually pay)",
-      "reviewed": "2026-10-01"
+      "status": "override",
+      "note": "1 Treasure per round normally (opponents usually pay); on a wheel no one pays: a Treasure per opponent draw (user, 2026-12-02)",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1,
+        "also_on": "opponent_draw"
+      }
     },
     "Snap": {
       "status": "parsed",
@@ -2848,8 +2885,8 @@
     },
     "Vampiric Tutor": {
       "status": "parsed",
-      "note": "tutor: any card, to the top; life loss not tracked",
-      "reviewed": "2026-10-01"
+      "note": "tutor any card to top",
+      "reviewed": "2026-12-02"
     },
     "Vanquisher's Banner": {
       "status": "override",
@@ -2945,6 +2982,14 @@
       "status": "parsed",
       "note": "artifact/enchantment removal held for answers",
       "reviewed": "2026-12-02"
+    },
+    "Wheel of Fortune": {
+      "status": "override",
+      "note": "each player discards and draws 7: 21 opponent draws",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "wheel": true
+      }
     },
     "Wickerbough Elder": {
       "status": "parsed",

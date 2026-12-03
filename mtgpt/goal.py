@@ -25,7 +25,7 @@ TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
     "self_etb", "self_dies", "creature_sacrificed", "noncreature_cast",
-    "combat_damage", "combat_connect",
+    "combat_damage", "combat_connect", "opponent_draw",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -72,7 +72,7 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "team_unblockable", "islands_everywhere", "token_flying",
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
-                     "exile_self")
+                     "exile_self", "wheel")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "grants_islandwalk", "unblockable_one",
@@ -290,6 +290,9 @@ class EngineSpec:
     waterbend_draw: int = 0
     #: The spell exiles itself instead of going to the graveyard.
     exile_self: bool = False
+    #: Each player discards their hand and draws seven (Wheel of Fortune): fires
+    #: `opponent_draw` once per card the opponents draw (21).
+    wheel: bool = False
     #: Each Island you control taps for this much more blue (Extraplanar Lens
     #: imprinting an Island).
     island_mana: int = 0

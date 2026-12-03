@@ -176,6 +176,10 @@ it recovers from disruption (`disruption`).
    double strike hits twice and its first-strike hit kills blockers it can.
    `on: "combat_connect"` fires once per combat in which anything connects
    ("whenever one or more creatures you control deal combat damage to a player").
+   `wheel: true` (Wheel of Fortune) discards your hand, draws seven, and fires
+   `opponent_draw` 21 times; Smothering Tithe listens with `also_on:
+   "opponent_draw"` (no one pays during a wheel). A wheel is cast only with an
+   `opponent_draw` payoff out or two or fewer other cards in hand.
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast
