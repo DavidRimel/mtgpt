@@ -8,7 +8,7 @@ noncreature spell you cast, and his power is the number of Merfolk you control
 import pytest
 
 from mtgpt.goal import GoalError, load_goal
-from mtgpt.goldfish.engine import apply, from_dict, to_dict
+from mtgpt.goldfish.engine import apply, from_dict, legal_actions, to_dict
 from mtgpt.models import ResolvedDeck
 
 from simdeck import NEVER, card, rigged
@@ -228,3 +228,18 @@ def test_without_a_fast_table_the_only_counter_protects_the_commander():
     s = game(COUNTER, hand=["Fish Counter"], lands_in_play=2, disruption=ALWAYS_REMOVAL)
     s = apply(s, PASS)
     assert any(p.card is not None and s.cards[p.card].is_commander for p in s.battlefield)
+
+
+LENS = card("Island Lens", "Artifact", "", mana_cost="{3}", identity="", colors="")
+
+
+def test_an_island_mana_static_makes_each_island_tap_for_one_more():
+    s = game(LENS, TRIPLE, hand=["Triple Blue"], lands_in_play=2, on_board=["Island Lens"],
+             engine={"Island Lens": {"island_mana": 1}})
+    s = apply(s, {"cast": "Triple Blue"})  # four mana from two Islands
+    assert len(tokens(s)) == 3
+
+
+def test_without_the_static_two_islands_cannot_pay_four():
+    s = game(LENS, TRIPLE, hand=["Triple Blue"], lands_in_play=2, on_board=["Island Lens"])
+    assert {"cast": "Triple Blue"} not in legal_actions(s)

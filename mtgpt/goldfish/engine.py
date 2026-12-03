@@ -107,6 +107,11 @@ class Permanent:
     token_type: str = ""
     #: A token with flying (Talrand's Drakes); a card's own comes from its keywords.
     flying: bool = False
+    #: The card this permanent is a copy of (a Cackling Counterpart token, a
+    #: Spark Double): its abilities, types and keywords are that card's.
+    copy_of: int | None = None
+    #: A copy made "except it isn't legendary".
+    nonlegendary: bool = False
 
 
 @dataclass(frozen=True)
@@ -184,6 +189,12 @@ class GameState:
     graveyard_cast_used: bool = False
     #: Card indexes whose once-each-turn trigger has resolved this turn.
     once_fired: list[int] = field(default_factory=list)
+    #: Spells exiled by rebound, cast free at the next upkeep.
+    rebounds: list[int] = field(default_factory=list)
+    #: Paradigm spells in exile: a free copy is cast each turn.
+    paradigms: list[int] = field(default_factory=list)
+    #: Opponents' combats you will control before your next turn (Secret of Bloodbending).
+    bloodbend_pending: int = 0
     checkpoints: dict[str, int | None] = field(
         default_factory=lambda: {"commander": None, "thing": None, "win": None, "loss": None})
     win_by: str | None = None
@@ -402,6 +413,8 @@ def legal_actions(state: GameState) -> list[dict]:
             if state.cards[idx].is_creature and _payment(
                     state, idx, units, blitz=_blitzable(state, idx)) is not None:
                 actions.append({"graveyard_cast": state.cards[idx].name})
+    for name in _flashbacks(state, units):
+        actions.append({"flashback": name})
     if _has_tag(state, "sac_outlet"):
         for name in sorted({p.name for p in state.battlefield if p.is_creature}):
             actions.append({"sacrifice": name})
@@ -544,6 +557,8 @@ def apply(state: GameState, action: dict, *, in_place: bool = False) -> GameStat
         _cast(s, action["blitz"], blitz=True)
     elif "graveyard_cast" in action:
         _graveyard_cast(s, action["graveyard_cast"])
+    elif "flashback" in action:
+        _flashback(s, action["flashback"])
     elif "put_back" in action:
         _put_back(s, action["put_back"])
     elif "tutor" in action:
@@ -661,10 +676,20 @@ def _cascade_once(s: GameState, mana_value: float) -> None:
         _cast_free(s, hit)
 
 
-def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = False) -> None:
+def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = False,
+             copy: bool = False, exile: bool = False) -> None:
+    """A spell resolves. A `copy` (a paradigm copy) has no card to move; an
+    `exile` one (flashback) leaves the game."""
     card = s.cards[idx]
     effect = card.effect
-    if card.is_permanent:
+    spec = s.goal.engine_for(card.name)
+    if copy or exile or (spec is not None and spec.exile_self and not card.is_permanent):
+        pass
+    elif spec is not None and spec.rebound and from_hand:
+        s.rebounds.append(idx)
+    elif spec is not None and spec.paradigm:
+        s.paradigms.append(idx)
+    elif card.is_permanent:
         _enter(s, idx, from_hand=from_hand, blitz=blitz, cast=True)
     elif effect.approach:
         if from_hand and s.cast_names.count(card.name) >= 2:
@@ -693,7 +718,19 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
         _fetch_land(s, to_battlefield=True, tapped=effect.fetch_tapped, types=effect.fetch_types)
     for _ in range(effect.fetch_hand):
         _fetch_land(s, to_battlefield=False, tapped=False, types=effect.fetch_types)
-    _draw(s, effect.draw_once)
+    if spec is not None and spec.waterbend and _waterbend(s, spec.waterbend):
+        s.library.extend(s.graveyard)
+        s.graveyard = []
+        s.rng.shuffle(s.library)
+        s.log.append(f"T{s.turn}: waterbend {card.name}: shuffle the graveyard in, draw {spec.waterbend_draw}")
+        _draw(s, spec.waterbend_draw)
+    else:
+        _draw(s, effect.draw_once)
+    if spec is not None and spec.clear_blockers and s.blocker_rolls.get(s.turn):
+        rolls = s.blocker_rolls[s.turn]
+        s.blocker_rolls[s.turn] = rolls[:1] + (0,) * (len(rolls) - 1)  # the blue opponent keeps theirs
+    if spec is not None and spec.bloodbend:
+        s.bloodbend_pending += 1
     if effect.draw_library:
         _draw(s, len(s.library))
         s.pending_put_back = min(effect.put_back, len(s.hand))
@@ -714,7 +751,8 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
         s.pending_tutor_source = idx
     if effect.imprint:
         _imprint(s, idx)
-    spec = s.goal.engine_for(card.name)
+    if spec is not None and spec.copy_token:
+        _token_copy(s, spec)
     if spec is not None and spec.on is None:
         _graveyard_effects(s, spec)
 
@@ -730,6 +768,14 @@ def _enter(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = Fal
                      is_creature=card.is_creature, entered=s.turn_index,
                      tapped=tapped or card.effect.enters_tapped, blitzed=blitz, haste=haste)
     s.battlefield.append(perm)
+    spec = s.goal.engine_for(card.name)
+    if spec is not None and spec.copy_self:
+        target = _copy_target(s, spec, exclude=perm)
+        if target is not None:
+            perm.copy_of = _face(target)
+            perm.power = target.power + spec.copy_counters
+            perm.nonlegendary = spec.copy_nonlegendary
+            s.log.append(f"T{s.turn}: {card.name} enters as a copy of {target.name}")
     if card.is_creature:
         _fire(s, "creature_etb", exclude=perm, subject=perm)
     if "Artifact" in card.type_line:
@@ -998,12 +1044,12 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
     permanent's own trigger (self_etb, self_dies); `subject` is the creature
     entering, dying or sacrificed; `cast` is the spell just cast."""
     if only is not None:
-        watchers = [only] if only.card is not None else []
+        watchers = [only] if _face(only) is not None else []
     else:
         watchers = [p for p in list(s.battlefield) + list(also)
-                    if p is not exclude and p.card is not None]
+                    if p is not exclude and _face(p) is not None]
     for perm in watchers:
-        spec = s.goal.engine_for(s.cards[perm.card].name)
+        spec = s.goal.engine_for(s.cards[_face(perm)].name)
         if spec is None or event not in (spec.on, spec.also_on):
             continue
         if spec.min_power and (subject is None or subject.power < spec.min_power):
@@ -1126,6 +1172,7 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
         _opponent_win_attempt(s)
         if s.over:
             return
+        _bloodbend(s)
     for perm in s.battlefield:
         if not (perm.card is not None and s.cards[perm.card].effect.no_untap):
             perm.tapped = False
@@ -1137,12 +1184,98 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
         if perm.card is not None:
             _draw(s, s.cards[perm.card].effect.draw_per_turn)
     _fire(s, "upkeep")
+    _recast_from_exile(s)
     if s.turn_index > 1:
         _draw(s, 1)
     if not extra and not s.over:
         _disrupt(s)
     s.army = s.treasures
     s.army_spent = 0
+
+
+def _waterbend(s: GameState, cost: int) -> bool:
+    """Pay a waterbend cost if it costs no attack: tap creatures that can't
+    attack this turn and artifacts first, then spare mana. False if short."""
+    helpers = [p for p in s.battlefield if not p.tapped and not p.is_land and (
+        (p.is_creature and p.entered >= s.turn_index and not _has_haste(s, p))
+        or (not p.is_creature and p.card is not None and "Artifact" in s.cards[p.card].type_line
+            and not _produces(s, p)))]  # a mana rock pays as mana, counted in the units
+    units = _units(s)
+    if len(helpers) + len(units) < cost:
+        return False
+    for perm in helpers[:cost]:
+        perm.tapped = True
+    rest = cost - min(cost, len(helpers))
+    if rest:
+        units = _units(s)
+        _spend(s, list(range(rest)), units)
+    return True
+
+
+def _bloodbend(s: GameState) -> None:
+    """Their combats, controlled: the opponent with the most creatures attacks
+    another opponent with them, and they stay tapped through your turn."""
+    rolls = s.blocker_rolls.get(s.turn)
+    band = _blocker_band(s.goal, s.turn)
+    for _ in range(s.bloodbend_pending):
+        if not rolls or band is None or not any(rolls):
+            break
+        i = max(range(len(rolls)), key=lambda j: rolls[j])
+        s.opponent_life_lost += rolls[i] * band.power
+        s.log.append(f"T{s.turn}: bloodbend: an opponent's {rolls[i]} creatures attack another "
+                     f"opponent for {rolls[i] * band.power:g}")
+        rolls = rolls[:i] + (0,) + rolls[i + 1:]
+        s.blocker_rolls[s.turn] = rolls
+    s.bloodbend_pending = 0
+
+
+def _flashback(s: GameState, name: str) -> None:
+    idx = find_card(s, name, s.graveyard)
+    spec = s.goal.engine_for(name)
+    units = _units(s)
+    generic, pips = parse_cost(spec.flashback)
+    plan = plan_payment(units, generic, pips)
+    _spend(s, plan, units)
+    s.graveyard.remove(idx)
+    card = s.cards[idx]
+    s.spent_this_turn[_spend_category(s, idx)] += len(plan)
+    s.cast_names.append(name)
+    s.log.append(f"T{s.turn}: flashback {name} ({len(plan)} mana)")
+    _fire_cast(s, card)
+    _resolve(s, idx, exile=True)
+
+
+def _flashbacks(s: GameState, units: list[Unit]) -> list[str]:
+    names = []
+    for idx in _first_of_each(s, s.graveyard):
+        spec = s.goal.engine_for(s.cards[idx].name)
+        if spec is None or not spec.flashback or not _reanimation_possible(s, s.cards[idx]):
+            continue
+        if plan_payment(units, *parse_cost(spec.flashback)) is not None:
+            names.append(s.cards[idx].name)
+    return names
+
+
+def _recast_from_exile(s: GameState) -> None:
+    """Rebound spells are cast free, then go to the graveyard; each paradigm
+    spell casts a free copy. Either is skipped when it has nothing to do."""
+    rebounds, s.rebounds = s.rebounds, []
+    for idx in rebounds:
+        card = s.cards[idx]
+        if _reanimation_possible(s, card):
+            s.log.append(f"T{s.turn}: rebound {card.name}")
+            s.cast_names.append(card.name)
+            _fire_cast(s, card)
+            _resolve(s, idx)
+        else:
+            s.graveyard.append(idx)
+    for idx in s.paradigms:
+        card = s.cards[idx]
+        if _reanimation_possible(s, card):
+            s.log.append(f"T{s.turn}: paradigm copy of {card.name}")
+            s.cast_names.append(card.name)
+            _fire_cast(s, card)
+            _resolve(s, idx, copy=True)
 
 
 def _opponents_draws(s: GameState) -> None:
@@ -1532,7 +1665,7 @@ def _evasion(s: GameState, perm: Permanent) -> str | None:
     """"unblockable" (flying counts: it gets through), "island" (islandwalk
     against the blue opponent only), or None (it can be blocked)."""
     board = list(_board_specs(s))
-    effect = s.cards[perm.card].effect if perm.card is not None else None
+    effect = s.cards[_face(perm)].effect if _face(perm) is not None else None
     power = _attack_power(s, perm)
     if (perm.flying or (effect is not None and effect.flying)
             or any(spec.team_flying or spec.team_unblockable for _, spec in board)
@@ -1625,7 +1758,10 @@ def _produces(s: GameState, perm: Permanent, *, ignore_sickness: bool = False,
         if not effect.land_colors:
             return []
         colors = effect.land_colors | (_ANY if lands_any or mana_any else frozenset())
-        return [colors]
+        extra = 0
+        if "Island" in _subtypes(s.cards[perm.card].type_line):
+            extra = sum(spec.island_mana for _, spec in _board_specs(s))
+        return [colors] + [frozenset({"U"})] * extra
     if perm.is_creature and perm.entered >= s.turn_index and not ignore_sickness:
         return []
     if effect.imprint:
@@ -1750,7 +1886,7 @@ _OUTLAWS = ("Assassin", "Mercenary", "Pirate", "Rogue", "Warlock")
 def _board_specs(s: GameState):
     """(permanent, engine spec) for each permanent the goal gives a spec."""
     for perm in s.battlefield:
-        if perm.card is not None and (spec := s.goal.engine_for(s.cards[perm.card].name)):
+        if _face(perm) is not None and (spec := s.goal.engine_for(s.cards[_face(perm)].name)):
             yield perm, spec
 
 
@@ -1910,6 +2046,11 @@ def _reanimation_possible(s: GameState, card: CardInfo) -> bool:
     """A reanimation spell is cast only with something to return, and a
     sacrifice cost only with something to pay it."""
     spec = s.goal.engine_for(card.name)
+    if spec is not None and spec.copy_self:
+        return _copy_target(s, spec) is not None
+    if spec is not None and spec.copy_token:
+        # Legal with any creature to target; a legendary copy may not stay.
+        return any(p.is_creature and _face(p) is not None for p in s.battlefield)
     if spec is None or spec.on is not None:
         return True
     if spec.sac_cost and len(_sac_fodder(s)) < spec.sac_cost:
@@ -1933,6 +2074,49 @@ def _spend_category(s: GameState, idx: int) -> str:
     return "other"
 
 
+def _face(perm: Permanent) -> int | None:
+    """The card whose abilities a permanent has: the one it copies, else its own."""
+    return perm.copy_of if perm.copy_of is not None else perm.card
+
+
+def _legend_rule_off(s: GameState) -> bool:
+    return any(spec.legend_rule_off for _, spec in _board_specs(s))
+
+
+def _copy_target(s: GameState, spec, exclude: Permanent | None = None) -> Permanent | None:
+    """The creature a copy effect copies: one whose trigger makes tokens or
+    drains (Namor) first, then your commander, then the biggest. A legendary
+    creature is skipped when its copy would be legendary under the legend rule."""
+    legend_ok = spec.copy_nonlegendary or _legend_rule_off(s)
+
+    def score(p):
+        face = s.cards[_face(p)]
+        own = s.goal.engine_for(face.name)
+        engine = own is not None and own.on is not None and bool(
+            own.tokens or own.tokens_per_blue_pip or own.drain or own.damage)
+        return (engine, face.is_commander, _attack_power(s, p))
+
+    targets = [p for p in s.battlefield
+               if p is not exclude and p.is_creature and _face(p) is not None
+               and (legend_ok or "Legendary" not in s.cards[_face(p)].type_line)]
+    return max(targets, key=score, default=None)
+
+
+def _token_copy(s: GameState, spec) -> None:
+    target = _copy_target(s, spec)
+    if target is None:
+        return
+    token = Permanent(card=None, name=f"{target.name} (copy)",
+                      power=target.power + spec.copy_counters, is_creature=True,
+                      entered=s.turn_index, copy_of=_face(target),
+                      nonlegendary=spec.copy_nonlegendary)
+    s.battlefield.append(token)
+    s.log.append(f"T{s.turn}: token copy of {target.name}")
+    _fire(s, "creature_etb", exclude=token, subject=token)
+    _fire(s, "token_created")
+    _fire(s, "tokens_created")
+
+
 def _commanders_on_board(s: GameState) -> list[Permanent]:
     return [p for p in s.battlefield if p.card is not None and s.cards[p.card].is_commander]
 
@@ -1943,6 +2127,8 @@ def _subtypes(type_line: str) -> set[str]:
 
 
 def _creature_types(s: GameState, perm: Permanent) -> set[str]:
+    if perm.copy_of is not None:
+        return _subtypes(s.cards[perm.copy_of].type_line)
     if perm.card is None:
         return {perm.token_type} if perm.token_type else set()
     return _subtypes(s.cards[perm.card].type_line)
@@ -1953,14 +2139,20 @@ def _has_type(s: GameState, perm: Permanent, creature_type: str) -> bool:
 
 
 def _attack_power(s: GameState, perm: Permanent) -> float:
-    anthem = sum(spec.anthem for p in s.battlefield if p.card is not None
-                 and (spec := s.goal.engine_for(s.cards[p.card].name))
-                 and (not spec.anthem_type or _has_type(s, perm, spec.anthem_type)))
+    anthem = sum(spec.anthem for _, spec in _board_specs(s)
+                 if not spec.anthem_type or _has_type(s, perm, spec.anthem_type))
     power = perm.power + anthem
-    own = s.goal.engine_for(s.cards[perm.card].name) if perm.card is not None else None
+    own = s.goal.engine_for(s.cards[_face(perm)].name) if _face(perm) is not None else None
     if own is not None and own.power_per_type:
         power += sum(1 for p in s.battlefield
                      if p.is_creature and _has_type(s, p, own.power_per_type))
+    if _face(perm) is not None:
+        face = s.cards[_face(perm)]
+        if "Legendary" in face.type_line and not perm.nonlegendary:
+            power += sum(spec.legend_anthem for _, spec in _board_specs(s))
+        if perm.card is not None and any(spec.same_name_anthem for _, spec in _board_specs(s)):
+            power += sum(1 for p in s.battlefield if p is not perm and p.is_creature
+                         and _face(p) is not None and s.cards[_face(p)].name == face.name)
     coats = sum(1 for _, spec in _board_specs(s) if spec.coat_of_arms)
     if coats:
         types = _creature_types(s, perm)
@@ -2086,6 +2278,9 @@ def to_dict(s: GameState) -> dict:
         "commander_casts": s.commander_casts,
         "graveyard_cast_used": s.graveyard_cast_used,
         "once_fired": list(s.once_fired),
+        "rebounds": list(s.rebounds),
+        "paradigms": list(s.paradigms),
+        "bloodbend_pending": s.bloodbend_pending,
         "checkpoints": dict(s.checkpoints),
         "win_by": s.win_by,
         "mulligans": s.mulligans,
@@ -2176,6 +2371,9 @@ def _from_dict(data: dict) -> GameState:
     plain["commander_casts"] = data.get("commander_casts", 0)
     plain["graveyard_cast_used"] = data.get("graveyard_cast_used", False)
     plain["once_fired"] = data.get("once_fired", [])
+    plain["rebounds"] = data.get("rebounds", [])
+    plain["paradigms"] = data.get("paradigms", [])
+    plain["bloodbend_pending"] = data.get("bloodbend_pending", 0)
     return GameState(
         cards=cards, goal=goal, goal_raw=data["goal"], turn_cap=data["turn_cap"],
         disruption=data["disruption"], rng=_load_rng(data["rng"]),

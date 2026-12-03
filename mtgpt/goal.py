@@ -59,7 +59,8 @@ _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "da
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
-                    "min_power", "mill", "unblockable_power")
+                    "min_power", "mill", "unblockable_power", "island_mana",
+                    "copy_counters", "legend_anthem", "waterbend", "waterbend_draw")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -68,7 +69,10 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
                      "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste",
                      "tokens_per_blue_pip", "coat_of_arms", "may", "team_flying",
-                     "team_unblockable", "islands_everywhere", "token_flying")
+                     "team_unblockable", "islands_everywhere", "token_flying",
+                     "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
+                     "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
+                     "exile_self")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "grants_islandwalk", "unblockable_one")
@@ -243,6 +247,49 @@ class EngineSpec:
     unblockable_one: str = ""
     #: The tokens this card makes have flying (Talrand's Drakes).
     token_flying: bool = False
+    #: On resolution, create a token copy of your best creature (Cackling
+    #: Counterpart); this creature enters as a copy of it (Spark Double).
+    copy_token: bool = False
+    copy_self: bool = False
+    #: The copy isn't legendary (Irenicus's Vile Duplication, Spark Double).
+    #: A legendary copy stays only while the legend rule is off.
+    copy_nonlegendary: bool = False
+    #: A copy enters with this many +1/+1 counters (Spark Double: 1).
+    copy_counters: int = 0
+    #: Legendary creatures you control get +N (Mirror Box: 1).
+    legend_anthem: int = 0
+    #: A nontoken creature gets +1 for each other creature you control with
+    #: its name (Mirror Box).
+    same_name_anthem: bool = False
+    #: Cast again from the graveyard for this cost, then exiled (Multiversal
+    #: Recruitment: "{5}{U}{U}").
+    flashback: str | None = None
+    #: Every nonblue creature returns to hand: the opponents' blockers are gone
+    #: this turn, except the blue opponent's (Inundate).
+    clear_blockers: bool = False
+    #: You control an opponent's next combat: the opponent with the most
+    #: creatures attacks another opponent with them, and they are still tapped
+    #: on your next turn (Secret of Bloodbending).
+    bloodbend: bool = False
+    #: An optional extra cost payable by tapping your creatures and artifacts
+    #: (summoning sickness doesn't matter) or with mana; when paid, the
+    #: graveyard is shuffled into the library and the spell draws
+    #: `waterbend_draw` instead (Spirit Water Revival: 6, 7).
+    waterbend: int = 0
+    waterbend_draw: int = 0
+    #: The spell exiles itself instead of going to the graveyard.
+    exile_self: bool = False
+    #: Each Island you control taps for this much more blue (Extraplanar Lens
+    #: imprinting an Island).
+    island_mana: int = 0
+    #: The legend rule doesn't apply to your permanents (Mirror Box).
+    legend_rule_off: bool = False
+    #: Cast from hand, the spell is exiled and cast free at your next upkeep
+    #: (Quantum Misalignment).
+    rebound: bool = False
+    #: After it first resolves, the spell is exiled and you cast a free copy of
+    #: it at the start of each of your turns (Echocasting Symposium).
+    paradigm: bool = False
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -504,6 +551,10 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         if alt_cost is not None and not (isinstance(alt_cost, str) and _MANA_COST.fullmatch(alt_cost)):
             raise GoalError(f"{where}.alt_cost", "must be a mana cost in symbols, e.g. \"{W}{U}{B}{R}{G}\"",
                             [alt_cost])
+        flashback = spec.get("flashback")
+        if flashback is not None and not (isinstance(flashback, str) and _MANA_COST.fullmatch(flashback)):
+            raise GoalError(f"{where}.flashback", "must be a mana cost in symbols, e.g. \"{5}{U}{U}\"",
+                            [flashback])
         mass_reanimate = spec.get("mass_reanimate")
         if mass_reanimate is not None and mass_reanimate not in MASS_REANIMATE:
             raise GoalError(f"{where}.mass_reanimate",
@@ -523,6 +574,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
             extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
+            flashback=flashback,
             land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools, **types,

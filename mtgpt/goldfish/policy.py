@@ -80,7 +80,7 @@ def choose(state: GameState) -> dict:
         if kind is None:
             continue
         name = action[kind]
-        idx = (find_card(state, name, state.graveyard) if kind == "graveyard_cast"
+        idx = (find_card(state, name, state.graveyard) if kind in ("graveyard_cast", "flashback")
                else _castable_index(state, name))
         keep = _keep(state, idx)
         if (kind == "cast" and name in blitzable and not keep) or (kind == "blitz" and keep):
@@ -109,7 +109,7 @@ def choose(state: GameState) -> dict:
 
 
 #: Actions that cast a card.
-_CASTS = ("cast", "blitz", "graveyard_cast")
+_CASTS = ("cast", "blitz", "graveyard_cast", "flashback")
 
 
 def _keep(state: GameState, idx: int) -> bool:

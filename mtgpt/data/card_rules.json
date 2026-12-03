@@ -378,6 +378,15 @@
         "mass_reanimate": "bringer"
       }
     },
+    "Cackling Counterpart": {
+      "status": "override",
+      "note": "token copy (legendary: stays only with legend rule off); flashback {5}{U}{U}",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_token": true,
+        "flashback": "{5}{U}{U}"
+      }
+    },
     "Cankerbloom": {
       "status": "parsed",
       "note": "artifact/enchantment removal held",
@@ -711,6 +720,11 @@
         "draw_once": 3
       }
     },
+    "Dive Down": {
+      "status": "parsed",
+      "note": "held protection: hexproof answers commander removal; U pip makes a Namor token when cast",
+      "reviewed": "2026-11-23"
+    },
     "Door of Destinies": {
       "status": "override",
       "note": "approx: +2 to Merfolk (charge counters per Merfolk spell)",
@@ -734,6 +748,15 @@
       "status": "parsed",
       "note": "extra land drop; lands tap for any color",
       "reviewed": "2026-10-01"
+    },
+    "Echocasting Symposium": {
+      "status": "override",
+      "note": "UU token copy (legendary: stays only with legend rule off); paradigm casts a free copy each turn (Namor triggers)",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_token": true,
+        "paradigm": true
+      }
     },
     "Eldrazi Monument": {
       "status": "override",
@@ -846,6 +869,14 @@
       "note": "1 extra turn (optimistic: assumes one 'time' vote); 'money' votes have no goldfish effect",
       "reviewed": "2026-10-01"
     },
+    "Extraplanar Lens": {
+      "status": "override",
+      "note": "imprints an Island: each Island taps for one more U (opponents' Islands too, unmodeled)",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "island_mana": 1
+      }
+    },
     "Faeburrow Elder": {
       "status": "parsed",
       "note": "one mana per color among your permanents; its +1/+1 per color is not modeled",
@@ -866,9 +897,12 @@
       "reviewed": "2026-10-25"
     },
     "Fated Infatuation": {
-      "status": "parsed",
-      "note": "UUU instant (3 Namor tokens); token copy of a creature unmodeled",
-      "reviewed": "2026-11-19"
+      "status": "override",
+      "note": "UUU instant (3 Namor tokens); token copy (legendary: stays only with legend rule off)",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_token": true
+      }
     },
     "Favorable Winds": {
       "status": "ignored",
@@ -997,6 +1031,11 @@
         "tokens": 1,
         "token_power": 7
       }
+    },
+    "Gilded Lotus": {
+      "status": "parsed",
+      "note": "taps for three mana of one color",
+      "reviewed": "2026-11-23"
     },
     "Goblin Bombardment": {
       "status": "override",
@@ -1280,6 +1319,23 @@
       "status": "parsed",
       "note": "held removal (bounce); kicker draw",
       "reviewed": "2026-11-19"
+    },
+    "Inundate": {
+      "status": "override",
+      "note": "UUU = 3 Namor tokens; bounces nonblue creatures: opponents' blockers gone this turn except the blue opponent's",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "clear_blockers": true
+      }
+    },
+    "Irenicus's Vile Duplication": {
+      "status": "override",
+      "note": "non-legendary token copy of your best creature (flying granted, Namor already flies)",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_token": true,
+        "copy_nonlegendary": true
+      }
     },
     "Ivy Lane Denizen": {
       "status": "parsed",
@@ -1595,6 +1651,16 @@
         "drain": 1
       }
     },
+    "Mirror Box": {
+      "status": "override",
+      "note": "legend rule off; legendary creatures +1/+1; a nontoken creature +1/+1 per other creature with its name",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "legend_rule_off": true,
+        "legend_anthem": 1,
+        "same_name_anthem": true
+      }
+    },
     "Mondrak, Glory Dominus": {
       "status": "override",
       "note": "doubles token creation (Treasures); indestructible ability unmodeled",
@@ -1634,6 +1700,16 @@
       "status": "parsed",
       "note": "one mana of any color; needs a land to discard",
       "reviewed": "2026-10-01"
+    },
+    "Multiversal Recruitment": {
+      "status": "override",
+      "note": "non-legendary token copy of your best creature; flashback {5}{U}{U}",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_token": true,
+        "copy_nonlegendary": true,
+        "flashback": "{5}{U}{U}"
+      }
     },
     "Myojin of Night's Reach": {
       "status": "ignored",
@@ -1925,6 +2001,16 @@
         "anthem": 2
       }
     },
+    "Quantum Misalignment": {
+      "status": "override",
+      "note": "non-legendary token copy; rebound casts it again free next upkeep",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_token": true,
+        "copy_nonlegendary": true,
+        "rebound": true
+      }
+    },
     "Ragavan, Nimble Pilferer": {
       "status": "override",
       "note": "Treasure on combat damage; exile-cast and dash unmodeled",
@@ -2053,6 +2139,11 @@
         "mana_colors": "U"
       }
     },
+    "Saw It Coming": {
+      "status": "parsed",
+      "note": "held counterspell (1UU = 2 Namor tokens when cast); foretell has no sim effect: held answers cost no mana in the sim",
+      "reviewed": "2026-11-23"
+    },
     "Scourge of the Throne": {
       "status": "override",
       "note": "dethrone extra combat once per turn",
@@ -2083,6 +2174,15 @@
         "on": "combat_damage",
         "subject_type": "Merfolk",
         "draw": 1
+      }
+    },
+    "Secret of Bloodbending": {
+      "status": "override",
+      "note": "UUUU = 4 Namor tokens; control an opponent's next combat: biggest board attacks another opponent and stays tapped; waterbend-10 full-turn mode unmodeled",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "bloodbend": true,
+        "exile_self": true
       }
     },
     "Seedguide Ash": {
@@ -2209,10 +2309,26 @@
       "note": "cast trigger fetches any land; kicker exile hits opponents",
       "reviewed": "2026-10-25"
     },
+    "Spark Double": {
+      "status": "override",
+      "note": "enters as a non-legendary copy of your best creature with a +1/+1 counter (a second Namor)",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "copy_self": true,
+        "copy_nonlegendary": true,
+        "copy_counters": 1
+      }
+    },
     "Spirit Water Revival": {
-      "status": "parsed",
-      "note": "draw two; waterbend bonus unmodeled",
-      "reviewed": "2026-11-19"
+      "status": "override",
+      "note": "draw two; waterbend 6 (tap sick creatures/artifacts, spare mana): shuffle graveyard in, draw seven; exiles itself",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "draw_once": 2,
+        "waterbend": 6,
+        "waterbend_draw": 7,
+        "exile_self": true
+      }
     },
     "Spitting Dilophosaurus": {
       "status": "ignored",
@@ -2475,6 +2591,11 @@
         "draw_once": 2
       }
     },
+    "Treasure Cruise": {
+      "status": "parsed",
+      "note": "draw three, with delve",
+      "reviewed": "2026-11-23"
+    },
     "Treasure Dredger": {
       "status": "override",
       "note": "{1},T: Treasure each turn; modeled free (optimistic by 1 mana/turn) - it converts spare mana into an army Treasure",
@@ -2631,6 +2752,14 @@
       "status": "ignored",
       "note": "opponents sacrifice / you reanimate under commander — reanimation mode not modeled",
       "reviewed": "2026-10-25"
+    },
+    "Wisdom of Ages": {
+      "status": "override",
+      "note": "UUU = 3 Namor tokens; returns all instants/sorceries from graveyard, approximated as regrow 4",
+      "reviewed": "2026-11-23",
+      "rule": {
+        "regrow": 4
+      }
     },
     "Wood Elves": {
       "status": "parsed",
