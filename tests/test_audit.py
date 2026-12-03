@@ -302,3 +302,10 @@ def test_ramp_that_does_not_produce_the_colour_is_not_a_source():
     ])
     white = next(p for p in audit(deck).pips if p.color == "W")
     assert white.sources == 0
+
+
+def test_audit_counts_creatures():
+    bear = card("Bear")
+    elf = card("Elf", "Creature — Elf Druid")
+    report = audit(build([(2, bear), (1, elf), (1, SOL_RING), (30, FOREST)]))
+    assert report.creature_count == 3

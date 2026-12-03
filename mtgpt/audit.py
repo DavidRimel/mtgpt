@@ -91,6 +91,8 @@ class AuditReport:
     curve: tuple[tuple[int, int], ...]
     categories: tuple[CategoryCount, ...]
     pips: tuple[PipReport, ...]
+    #: Creatures in the 99 (front face). Reported; no target band.
+    creature_count: int = 0
 
     @property
     def curve_status(self) -> str:
@@ -144,6 +146,7 @@ def audit(deck: ResolvedDeck, tags: dict[str, frozenset[Function]] | None = None
         curve=_curve(deck),
         categories=categories,
         pips=_pips(deck, tags),
+        creature_count=sum(qty for qty, c in deck.cards if "Creature" in c.front_type_line),
     )
 
 

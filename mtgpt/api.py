@@ -78,6 +78,7 @@ def _audit_dict(report: AuditReport) -> dict:
         "land_count": report.land_count,
         "mdfc_land_count": report.mdfc_land_count,
         "mana_sources": report.mana_sources,
+        "creature_count": report.creature_count,
         "average_mana_value": report.average_mana_value,
         "curve_status": report.curve_status,
         "curve": [list(pair) for pair in report.curve],
