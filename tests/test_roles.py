@@ -105,3 +105,10 @@ def test_role_floor_warns_on_untagged_add():
     roles = load_roles(ROLES)
     _, warnings = role_floors(deck(TITHE), deck(TITHE, ELF), roles)
     assert warnings == ["untagged: Elf"]
+
+
+def test_hand_tag_adds_to_a_standard_role_without_double_counting():
+    roles = load_roles({"roles": {"draw": {"target": [1, 5]}},
+                        "cards": {"Smothering Tithe": ["draw"], "Scroll One": ["draw"]}})
+    report = by_name(count_roles(deck(TITHE, SCROLL1), roles))
+    assert report["draw"].count == 2  # Tithe by hand; Scroll One by classifier and hand, once

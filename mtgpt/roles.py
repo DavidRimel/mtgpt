@@ -45,7 +45,7 @@ class Role:
 @dataclass(frozen=True)
 class Roles:
     roles: tuple[Role, ...]
-    #: Casefolded card name -> the custom roles it fills.
+    #: Casefolded card name -> the roles it is hand-tagged with.
     cards: dict[str, tuple[str, ...]]
     #: Casefolded card name -> the name as the roles file spells it.
     spelled: dict[str, str] = field(default_factory=dict)
@@ -99,8 +99,8 @@ def load_roles(data) -> Roles:
         unknown = [t for t in tags if t not in known and t not in STANDARD_ROLES]
         if unknown:
             raise RolesError("cards", f"{card_name}: unknown role(s) {', '.join(unknown)}")
-        # Standard roles are counted by the classifier; a tag for one is a note.
-        cards[card_name.casefold()] = tuple(t for t in tags if t in known)
+        # A hand tag for a standard role adds to what the classifier finds.
+        cards[card_name.casefold()] = tuple(tags)
         spelled[card_name.casefold()] = card_name
     return Roles(tuple(roles), cards, spelled)
 
@@ -118,13 +118,15 @@ def _custom_tags(card: Card, roles: Roles) -> tuple[str, ...] | None:
     return roles.cards.get(front)
 
 
-def _standard_cards(deck: ResolvedDeck, tags: dict[str, frozenset[Function]]) -> dict[str, list]:
+def _standard_cards(deck: ResolvedDeck, tags: dict[str, frozenset[Function]],
+                    roles: Roles) -> dict[str, list]:
     out: dict[str, list] = {}
     for qty, card in deck.cards:
-        names = [f.value for f in tags.get(card.name, frozenset())]
+        names = {f.value for f in tags.get(card.name, frozenset())}
         if "Creature" in card.front_type_line:
-            names.append("creatures")
-        for name in names:
+            names.add("creatures")
+        names.update(t for t in (_custom_tags(card, roles) or ()) if t in STANDARD_ROLES)
+        for name in sorted(names):
             out.setdefault(name, []).append((qty, card.name))
     return out
 
@@ -134,7 +136,7 @@ def count_roles(deck: ResolvedDeck, roles: Roles,
     """Each role's count against its target, the deck's untagged nonland cards
     (when it has custom roles), and tagged cards no longer in the deck."""
     tags = tags if tags is not None else classify_deck(deck)
-    standard = _standard_cards(deck, tags)
+    standard = _standard_cards(deck, tags, roles)
     counts = []
     for role in roles.roles:
         if role.standard:
@@ -146,8 +148,9 @@ def count_roles(deck: ResolvedDeck, roles: Roles,
                                 tuple(n for _, n in entries)))
     untagged = []
     if roles.custom:
+        custom = {r.name for r in roles.custom}
         untagged = [card.name for _, card in deck.cards
-                    if not card.is_land and not _custom_tags(card, roles)]
+                    if not card.is_land and not custom & set(_custom_tags(card, roles) or ())]
     present = set()
     for _, card in deck.cards:
         present.update(_keys(card))
