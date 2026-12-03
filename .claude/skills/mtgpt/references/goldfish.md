@@ -157,6 +157,16 @@ it recovers from disruption (`disruption`).
    never sent into a block that kills it. With a Treasure engine out a tutor
    takes a token doubler first; with an army out and no extra-combat source,
    an extra-combat card.
+   **Walled combat** (on for every deck): from goal field `walled_from_turn`
+   (default 4) on, the table is assumed to have blockers that kill anything
+   without evasion, so a creature or animated Treasure without evasion does
+   not attack — no damage, no `attack`, `combat_damage` or `combat_connect`
+   triggers from it. Evasion is flying, unblockable, islandwalk (as below),
+   any granted or team flying/unblockable, Merfolk Sovereign's pick, and
+   menace only through `menace_evasive_until_turn` (default 6). Trample,
+   deathtouch and double strike are not evasion. Before `walled_from_turn`
+   the `blockers` bands below apply. `"walled_from_turn": null` turns it off
+   (the user's own goldfish rule is walled, so leave it on unless they ask).
    **Blockers** (goal field `blockers`: a list of bands
    `{"from_turn": 4, "count": [2, 5], "power": 2}`): each round every
    opponent has a rolled number of blockers of that power. Flying and

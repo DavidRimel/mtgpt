@@ -1669,6 +1669,9 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
                 and (p.entered < s.turn_index or _has_haste(s, p))]
     army = s.army + s.army_spent if _animator_power(s) else 0
     units = _strikers(s, eligible, army)
+    _pick_unblockable_one(s, units)
+    if _walled(s):
+        units = [u for u in units if _gets_through(s, u)]
     if s.goal.blockers and units:
         units, outcome = _declare_attacks(s, units)
     else:
@@ -1763,7 +1766,7 @@ def _strikers(s: GameState, creatures: list[Permanent], army: int) -> list[_Stri
     units = []
     for perm in creatures:
         effect = s.cards[_face(perm)].effect if _face(perm) is not None else None
-        kind = _evasion(s, perm) if s.goal.blockers else None
+        kind = _evasion(s, perm) if s.goal.blockers or _walled(s) else None
         units.append(_Striker(
             perm, _attack_power(s, perm),
             evasive=kind == "unblockable" or granted(perm, "grants_flying"),
@@ -1886,13 +1889,6 @@ def _declare_attacks(s: GameState, units: list[_Striker]):
     lose to blocks. Merfolk Sovereign makes one ground creature of its type
     unblockable. Returns (attackers, [(damage, dies)] per attacker)."""
     count, power = _blockers_now(s)
-    for _, spec in _board_specs(s):
-        if spec.unblockable_one:
-            pick = max((u for u in units if not u.evasive and not u.walking and u.perm is not None
-                        and _has_type(s, u.perm, spec.unblockable_one)),
-                       key=lambda u: u.power, default=None)
-            if pick is not None:
-                pick.evasive = True
     if not count:
         return units, [(_unblocked_damage(u), False) for u in units]
     every = _outcome(units, count, power)
@@ -1915,6 +1911,30 @@ def _declare_attacks(s: GameState, units: list[_Striker]):
     if dealt_many - dealt_some >= lost:
         return most, many
     return safe, some
+
+
+def _pick_unblockable_one(s: GameState, units: list[_Striker]) -> None:
+    """Merfolk Sovereign: the biggest ground creature of its type is unblockable."""
+    for _, spec in _board_specs(s):
+        if spec.unblockable_one:
+            pick = max((u for u in units if not u.evasive and not u.walking and u.perm is not None
+                        and _has_type(s, u.perm, spec.unblockable_one)),
+                       key=lambda u: u.power, default=None)
+            if pick is not None:
+                pick.evasive = True
+
+
+def _walled(s: GameState) -> bool:
+    """From the goal's `walled_from_turn` on, the table walls the ground."""
+    start = s.goal.walled_from_turn
+    return start is not None and s.turn >= start
+
+
+def _gets_through(s: GameState, u: _Striker) -> bool:
+    """Evasion that beats a walled table: flying, unblockable, islandwalk, and
+    menace only through `menace_evasive_until_turn`."""
+    return (u.evasive or u.walking
+            or (u.menace and s.turn <= s.goal.menace_evasive_until_turn))
 
 
 def _precious(s: GameState, perm: Permanent) -> bool:

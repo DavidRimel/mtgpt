@@ -37,7 +37,8 @@ def test_go_wide_by_commander_damage_alone():
 
 def test_win_turn_and_condition_are_reported():
     goal = {"archetype": "custom", "thing": "commander",
-            "win": {"any": [{"commander_damage": 8}, {"board_power": 1000}]}}
+            "win": {"any": [{"commander_damage": 8}, {"board_power": 1000}]},
+            "walled_from_turn": None}  # a ground commander; this test is about reporting
     report = simulate(deck(), goal, games=10)
     # Commander lands turn 4, attacks for 4 on turns 5 and 6.
     assert report["win"]["win_rate"] == 1.0
