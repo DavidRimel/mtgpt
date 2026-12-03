@@ -820,11 +820,10 @@
     },
     "Elspeth, Storm Slayer": {
       "status": "override",
-      "note": "token doubler; 0 ability each turn gives the team flying (modeled as static); +1 soldiers and -3 removal not modeled",
-      "reviewed": "2026-12-02",
+      "note": "token doubler (static). 0 (counters + flying) is sorcery speed: it resolves before Vihaan animates Treasures at beginning of combat, so the army never gets it; only real creatures do (not modeled). +1 soldiers and -3 removal not modeled",
+      "reviewed": "2026-12-03",
       "rule": {
-        "token_double": true,
-        "team_flying": true
+        "token_double": true
       }
     },
     "Elves of Deep Shadow": {
@@ -1574,6 +1573,11 @@
         "extra_combat": "{0}",
         "once_per_turn": true
       }
+    },
+    "Kaya, Geist Hunter": {
+      "status": "ignored",
+      "note": "sim gap: -2 doubles tokens for one turn only (not modeled); +1 team deathtouch irrelevant under walled combat; -6 not modeled",
+      "reviewed": "2026-12-03"
     },
     "Kellogg, Dangerous Mind": {
       "status": "override",
