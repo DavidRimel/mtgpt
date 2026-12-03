@@ -199,6 +199,8 @@ class GameState:
     paradigms: list[int] = field(default_factory=list)
     #: Opponents' combats you will control before your next turn (Secret of Bloodbending).
     bloodbend_pending: int = 0
+    #: The turn a mass bounce (Inundate) lowered the wall; walled combat is off then.
+    walls_down_turn: int = 0
     checkpoints: dict[str, int | None] = field(
         default_factory=lambda: {"commander": None, "thing": None, "win": None, "loss": None})
     win_by: str | None = None
@@ -764,6 +766,8 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
         for _, other in list(_board_specs(s)):
             _make_treasures(s, other.wheel_treasure)
             _draw(s, other.wheel_draw)
+    if spec is not None and spec.clear_blockers:
+        s.walls_down_turn = s.turn  # the bounce clears the ground this turn
     if spec is not None and spec.clear_blockers and s.blocker_rolls.get(s.turn):
         rolls = s.blocker_rolls[s.turn]
         s.blocker_rolls[s.turn] = rolls[:1] + (0,) * (len(rolls) - 1)  # the blue opponent keeps theirs
@@ -1565,6 +1569,11 @@ def _combat(s: GameState) -> None:
     """Combat, then any extra combats worth buying (Aggravated Assault)."""
     attackers = _combat_once(s)
     if attackers is None:
+        # Nothing could attack (an empty board, or a walled table): Treasures
+        # can still be sacrificed for lethal and replaced ones flung.
+        _sac_for_lethal(s)
+        if win_label(s) is None:
+            _fling_replaced_treasures(s)
         return
     # A sac outlet with a death payoff out turns spare tokens into triggers.
     if _has_tag(s, "sac_outlet") and any(
@@ -1867,7 +1876,9 @@ def _evasion(s: GameState, perm: Permanent) -> str | None:
     board = list(_board_specs(s))
     effect = s.cards[_face(perm)].effect if _face(perm) is not None else None
     power = _attack_power(s, perm)
-    if (perm.flying or (effect is not None and effect.flying)
+    own = s.goal.engine_for(s.cards[_face(perm)].name) if _face(perm) is not None else None
+    if (perm.flying or (effect is not None and (effect.flying or effect.evasive))
+            or (own is not None and own.unblockable)
             or any(spec.team_flying or spec.team_unblockable for _, spec in board)
             or any(spec.unblockable_power and power <= spec.unblockable_power for _, spec in board)):
         return "unblockable"
@@ -1927,7 +1938,7 @@ def _pick_unblockable_one(s: GameState, units: list[_Striker]) -> None:
 def _walled(s: GameState) -> bool:
     """From the goal's `walled_from_turn` on, the table walls the ground."""
     start = s.goal.walled_from_turn
-    return start is not None and s.turn >= start
+    return start is not None and s.turn >= start and s.walls_down_turn != s.turn
 
 
 def _gets_through(s: GameState, u: _Striker) -> bool:
@@ -2520,6 +2531,7 @@ def to_dict(s: GameState) -> dict:
         "rebounds": list(s.rebounds),
         "paradigms": list(s.paradigms),
         "bloodbend_pending": s.bloodbend_pending,
+        "walls_down_turn": s.walls_down_turn,
         "checkpoints": dict(s.checkpoints),
         "win_by": s.win_by,
         "mulligans": s.mulligans,
@@ -2615,6 +2627,7 @@ def _from_dict(data: dict) -> GameState:
     plain["rebounds"] = data.get("rebounds", [])
     plain["paradigms"] = data.get("paradigms", [])
     plain["bloodbend_pending"] = data.get("bloodbend_pending", 0)
+    plain["walls_down_turn"] = data.get("walls_down_turn", 0)
     return GameState(
         cards=cards, goal=goal, goal_raw=data["goal"], turn_cap=data["turn_cap"],
         disruption=data["disruption"], rng=_load_rng(data["rng"]),

@@ -129,6 +129,7 @@ those is how the user builds, so every project carries `decks/<slug>/roles.json`
   several roles — prefer those.
 - `creatures` has no default band; give it one per deck when it matters.
 - `python3 -m mtgpt.cli project roles <slug>` prints counts, status, untagged
-  nonland cards and tagged cards no longer in the deck. `scorecard --roles`
+  nonland cards (not listed in `cards` at all — list a card with `[]` when it
+  fills no custom role) and tagged cards no longer in the deck. `scorecard --roles`
   rejects a swap that drops a custom role below its minimum (unless it was
   already there and gets no worse).

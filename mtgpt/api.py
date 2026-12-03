@@ -1228,7 +1228,10 @@ def project_roles(root, slug: str, version: str | None = None, *,
     from . import projects
 
     project = projects.load(root, slug)
-    version = version or project.get("best") or projects.versions(root, slug)[-1]
+    saved = projects.versions(root, slug)
+    version = version or project.get("best") or (saved[-1] if saved else None)
+    if version not in saved:
+        raise projects.ProjectError(f"{slug} has no version {version!r}; it has {', '.join(saved) or 'none'}")
     path = Path(root) / slug / "roles.json"
     if not path.exists():
         raise RolesError(str(path), "no roles file yet: write one before counting roles")

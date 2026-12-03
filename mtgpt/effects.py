@@ -164,6 +164,8 @@ class SimEffect:
     #: Evasion keywords, for a goal with opponents' blockers.
     flying: bool = False
     islandwalk: bool = False
+    #: Other evasion keywords: shadow, fear, intimidate, skulk, horsemanship, landwalk.
+    evasive: bool = False
     menace: bool = False
     trample: bool = False
     deathtouch: bool = False
@@ -372,6 +374,8 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         haste=is_creature and "Haste" in card.keywords,
         flying=is_creature and "Flying" in card.keywords,
         islandwalk=is_creature and "Islandwalk" in card.keywords,
+        evasive=is_creature and any(k in _EVASION_KEYWORDS or (k.endswith("walk") and k != "Islandwalk")
+                                    for k in card.keywords),
         menace=is_creature and "Menace" in card.keywords,
         trample=is_creature and "Trample" in card.keywords,
         deathtouch=is_creature and "Deathtouch" in card.keywords,
@@ -381,6 +385,10 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         **extra,
     )
 
+
+
+#: Keywords that get a creature past blockers like flying does (landwalk too).
+_EVASION_KEYWORDS = frozenset({"Shadow", "Fear", "Intimidate", "Skulk", "Horsemanship"})
 
 def is_unmodeled(card: Card, effect: SimEffect) -> bool:
     """True when the card has rules text the sim gives nothing to do.

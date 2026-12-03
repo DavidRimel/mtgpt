@@ -71,7 +71,7 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "treasure_per_army", "blitz_discount", "reanimate_lesser", "once_per_turn",
                      "reanimated_haste", "graveyard_haste", "graveyard_cast", "keep", "etb_haste",
                      "tokens_per_blue_pip", "coat_of_arms", "may", "team_flying",
-                     "team_unblockable", "islands_everywhere", "token_flying",
+                     "team_unblockable", "unblockable", "islands_everywhere", "token_flying",
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
                      "exile_self", "wheel", "self_combat", "attack_treasure_damage",
@@ -242,6 +242,8 @@ class EngineSpec:
     #: at this power or less (Tetsuko Umezawa: 1).
     team_flying: bool = False
     team_unblockable: bool = False
+    #: This creature can't be blocked (Invisible Stalker, Slither Blade).
+    unblockable: bool = False
     unblockable_power: int = 0
     #: Other creatures of this type you control have islandwalk (Lord of Atlantis).
     grants_islandwalk: str = ""

@@ -148,9 +148,8 @@ def count_roles(deck: ResolvedDeck, roles: Roles,
                                 tuple(n for _, n in entries)))
     untagged = []
     if roles.custom:
-        custom = {r.name for r in roles.custom}
         untagged = [card.name for _, card in deck.cards
-                    if not card.is_land and not custom & set(_custom_tags(card, roles) or ())]
+                    if not card.is_land and _custom_tags(card, roles) is None]
     present = set()
     for _, card in deck.cards:
         present.update(_keys(card))

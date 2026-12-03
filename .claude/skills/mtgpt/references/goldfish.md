@@ -161,11 +161,14 @@ it recovers from disruption (`disruption`).
    (default 4) on, the table is assumed to have blockers that kill anything
    without evasion, so a creature or animated Treasure without evasion does
    not attack — no damage, no `attack`, `combat_damage` or `combat_connect`
-   triggers from it. Evasion is flying, unblockable, islandwalk (as below),
-   any granted or team flying/unblockable, Merfolk Sovereign's pick, and
+   triggers from it. Evasion is flying, shadow, fear, intimidate, skulk,
+   horsemanship, landwalk (islandwalk as below), `unblockable: true` on the
+   card's own rule (Invisible Stalker), any granted or team flying/unblockable,
+   Merfolk Sovereign's pick, and
    menace only through `menace_evasive_until_turn` (default 6). Trample,
    deathtouch and double strike are not evasion. Before `walled_from_turn`
-   the `blockers` bands below apply. `"walled_from_turn": null` turns it off
+   the `blockers` bands below apply, and on a turn `clear_blockers` (Inundate)
+   resolves the wall is down too. `"walled_from_turn": null` turns it off
    (the user's own goldfish rule is walled, so leave it on unless they ask).
    **Blockers** (goal field `blockers`: a list of bands
    `{"from_turn": 4, "count": [2, 5], "power": 2}`): each round every

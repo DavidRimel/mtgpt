@@ -125,3 +125,46 @@ def test_saved_state_without_the_fields_walls_by_default():
     data = to_dict(s)
     assert "walled_from_turn" not in data["goal"]  # saved before the rule existed
     assert _pass(from_dict(data)).opponent_life_lost == s.opponent_life_lost
+
+
+# --- Review fixes ---------------------------------------------------------------
+
+SAC_PAYOFF = card("Sac Payoff", "Enchantment", "", mana_cost="{1}{U}", identity="U")
+WAVE = card("Big Wave", "Sorcery", "", mana_cost="{3}{U}{U}{U}", identity="U")
+STALKER = card("Hidden Stalker", "Creature — Faerie", "", mana_cost="{1}{U}", power=1.0,
+               identity="U")
+SHADE = card("Shadow Shade", "Creature — Spirit", "", mana_cost="{1}{U}", power=2.0,
+             identity="U", keywords=("Shadow",))
+WALKER = card("Swamp Walker", "Creature — Zombie", "", mana_cost="{1}{U}", power=2.0,
+              identity="U", keywords=("Swampwalk",))
+
+
+def test_treasures_still_sacrificed_for_lethal_when_everything_is_walled():
+    s = game(OGRE, SAC_PAYOFF, turn=5, on_board=["Sea Ogre", "Sac Payoff"],
+             engine={"Sac Payoff": {"on": "treasure_sacrificed", "damage": 1}},
+             extra={"win": {"opponent_life_lost": 120}})
+    s.treasures = 10
+    s.opponent_life_lost = 110
+    s = _pass(s)
+    assert s.checkpoints["win"] is not None
+
+
+def test_inundate_lowers_the_wall_for_the_turn():
+    s = game(WAVE, OGRE, turn=5, hand=["Big Wave"], lands_in_play=6, on_board=["Sea Ogre"],
+             engine={"Big Wave": {"clear_blockers": True}})
+    from mtgpt.goldfish.engine import apply
+    s = apply(s, {"cast": "Big Wave"})
+    before = s.opponent_life_lost
+    s = _pass(s)
+    assert s.opponent_life_lost - before == 3
+
+
+def test_evasion_keywords_beyond_flying_get_through():
+    dealt, _ = swing(game(SHADE, WALKER, turn=5, on_board=["Shadow Shade", "Swamp Walker"]))
+    assert dealt == 2 + 2
+
+
+def test_a_card_rule_can_mark_a_creature_unblockable():
+    dealt, _ = swing(game(STALKER, turn=5, on_board=["Hidden Stalker"],
+                          engine={"Hidden Stalker": {"unblockable": True}}))
+    assert dealt == 1

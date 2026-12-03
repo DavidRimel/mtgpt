@@ -913,3 +913,12 @@ def test_project_roles_without_a_roles_file_names_the_path(tmp_path):
     with pytest.raises(RolesError) as e:
         api.project_roles(root, "atraxa", None, client=deck_client())
     assert e.value.field.endswith("atraxa/roles.json")
+
+
+def test_project_roles_unknown_version_is_a_project_error(tmp_path):
+    from mtgpt import projects
+    root = tmp_path / "decks"
+    projects.create(root, "Atraxa", deck_text(), bracket=3)
+    (root / "atraxa" / "roles.json").write_text(json.dumps({"roles": {}}))
+    with pytest.raises(projects.ProjectError):
+        api.project_roles(root, "atraxa", "v99", client=deck_client())
