@@ -241,3 +241,33 @@ def test_a_self_combat_trigger_fires_when_it_connects():
                    engine={"Pilfer Monkey": {"on": "combat_damage", "treasure": 1,
                                              "self_combat": True}}), PASS)
     assert s.treasures == 1
+
+
+# --- Breath of Fury: a free extra combat per connect, sacrificing the enchanted creature ---
+
+BREATH = card("Fury Aura", "Enchantment — Aura", "", mana_cost="{2}{R}{R}", identity="R")
+BREATH_RULE = {"extra_combat": "{0}", "extra_combat_hit": True, "extra_combat_sac": True}
+
+
+def test_breath_with_a_treasure_replacer_loops_combats():
+    s = apply(game(BREATH, PLUNDERER, treasures=3, on_board=["Fury Aura", "Plunderer"],
+                   engine={"Fury Aura": BREATH_RULE,
+                           "Plunderer": {"on": "creature_dies", "treasure": 1}}), PASS)
+    assert s.opponent_life_lost >= 5 * (3 * 3 + 2)  # many combats of 3 Treasures + Vihaan
+    assert s.treasures == 3  # every sacrificed Treasure came back
+
+
+def test_breath_needs_something_to_connect():
+    # Six 2-power blockers stop all three Treasures; Vihaan would die, so it stays home.
+    s = apply(game(BREATH, PLUNDERER, treasures=3, blockers=walls(2), on_board=["Fury Aura", "Plunderer"],
+                   engine={"Fury Aura": BREATH_RULE,
+                           "Plunderer": {"on": "creature_dies", "treasure": 1}}), PASS)
+    assert s.opponent_life_lost == 0
+    assert s.treasures == 3
+
+
+def test_breath_without_a_replacer_spends_a_treasure_per_combat():
+    s = apply(game(BREATH, treasures=3, on_board=["Fury Aura"],
+                   engine={"Fury Aura": BREATH_RULE}), PASS)
+    assert s.treasures < 3
+    assert s.opponent_life_lost > 3 * 3 + 2

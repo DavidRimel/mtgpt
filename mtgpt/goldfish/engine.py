@@ -170,6 +170,8 @@ class GameState:
     army: int = 0
     #: Army Treasures spent this turn while animated: they attacked, then died.
     army_spent: int = 0
+    #: Attackers that dealt combat damage to a player in the last combat.
+    last_connected: int = 0
     #: Creatures you control have double strike this turn (Akroma's Will).
     double_strike: bool = False
     #: Each creature that connects this turn makes a Treasure (Great Train Heist).
@@ -1563,7 +1565,9 @@ def _extra_combat_source(s: GameState, attackers: list[Permanent]) -> tuple[str,
     Train Heist). A creature offers one only while attacking (Hellkite Charger)."""
     sources = [(spec.extra_combat, None, perm.card) for perm, spec in _board_specs(s)
                if spec.extra_combat and (not perm.is_creature or perm in attackers)
-               and not (spec.once_per_turn and perm.card in s.once_fired)]
+               and not (spec.once_per_turn and perm.card in s.once_fired)
+               and not (spec.extra_combat_hit and not s.last_connected)
+               and not (spec.extra_combat_sac and not s.army)]
     for idx in s.hand:
         spec = s.goal.engine_for(s.cards[idx].name)
         if spec is not None and spec.extra_combat and not s.cards[idx].is_permanent:
@@ -1579,6 +1583,12 @@ def _pay_extra_combat(s: GameState, source: tuple[str, int | None, int | None]) 
     cost, idx, offered_by = source
     if offered_by is not None and s.goal.engine_for(s.cards[offered_by].name).once_per_turn:
         s.once_fired.append(offered_by)
+    if offered_by is not None and s.goal.engine_for(s.cards[offered_by].name).extra_combat_sac:
+        s.army -= 1
+        s.treasures -= 1
+        _fire(s, "treasure_sacrificed")
+        _fire(s, "creature_sacrificed")
+        _fire(s, "creature_dies")
     units = _units(s)
     _spend(s, plan_payment(units, *parse_cost(cost)), units)
     if idx is not None:
@@ -1662,6 +1672,7 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
         if dealt > 0:
             hits.append(unit.perm)
     s.opponent_life_lost += damage
+    s.last_connected = connected
     s.log.append(f"T{s.turn}: attack for {damage:g}")
     # Opponents at 0 lose before combat-damage triggers resolve.
     if win_label(s) is None:
@@ -2419,6 +2430,7 @@ def to_dict(s: GameState) -> dict:
         "treasures": s.treasures,
         "army": s.army,
         "army_spent": s.army_spent,
+        "last_connected": s.last_connected,
         "double_strike": s.double_strike,
         "combat_treasures": s.combat_treasures,
         "pending_tutor": s.pending_tutor,
@@ -2520,6 +2532,7 @@ def _from_dict(data: dict) -> GameState:
     plain["used"] = {int(k): v for k, v in data.get("used", {}).items()}
     plain["army"] = data.get("army", 0)
     plain["army_spent"] = data.get("army_spent", 0)
+    plain["last_connected"] = data.get("last_connected", 0)
     plain["double_strike"] = data.get("double_strike", False)
     plain["combat_treasures"] = data.get("combat_treasures", False)
     plain["commander_casts"] = data.get("commander_casts", 0)

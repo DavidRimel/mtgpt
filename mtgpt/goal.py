@@ -73,7 +73,8 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "team_unblockable", "islands_everywhere", "token_flying",
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
-                     "exile_self", "wheel", "self_combat", "attack_treasure_damage")
+                     "exile_self", "wheel", "self_combat", "attack_treasure_damage",
+                     "extra_combat_hit", "extra_combat_sac")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "grants_islandwalk", "unblockable_one",
@@ -302,6 +303,10 @@ class EngineSpec:
     self_combat: bool = False
     #: When this creature attacks, it deals damage equal to your Treasures (Smaug).
     attack_treasure_damage: bool = False
+    #: An `extra_combat` offered only after something connected this combat, and
+    #: paid by sacrificing an animated Treasure (Breath of Fury).
+    extra_combat_hit: bool = False
+    extra_combat_sac: bool = False
     #: Prevent combat damage to your attacking creatures of this scope ("artifact":
     #: Losheel), so blocks never kill them.
     shields_attackers: str = ""

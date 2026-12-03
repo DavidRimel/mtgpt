@@ -185,6 +185,9 @@ it recovers from disruption (`disruption`).
    (Ragavan). `attack_treasure_damage` deals damage equal to your Treasures when
    that creature attacks (Smaug). `shields_attackers` (a scope, as for grants)
    prevents combat damage to those attackers, so blocks never kill them (Losheel).
+   `extra_combat_hit` offers an `extra_combat` only after something connected,
+   and `extra_combat_sac` pays it by sacrificing an animated Treasure (Breath of
+   Fury, which loops with a Treasure replacer like Pitiless Plunderer).
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast

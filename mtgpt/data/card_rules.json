@@ -382,6 +382,16 @@
         "reanimate": 2
       }
     },
+    "Breath of Fury": {
+      "status": "override",
+      "note": "after a combat that connects, sacrifice an animated Treasure (the enchanted one) for a free untap + extra combat; loops with Pitiless Plunderer / Face-Breaker",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "extra_combat": "{0}",
+        "extra_combat_hit": true,
+        "extra_combat_sac": true
+      }
+    },
     "Bridgeworks Battle // Tanglespan Bridgeworks": {
       "status": "parsed",
       "note": "MDFC: fight removal or G land",
@@ -1947,6 +1957,14 @@
       "rule": {
         "on": "treasure_sacrificed",
         "drain": 1
+      }
+    },
+    "Najeela, the Blade-Blossom": {
+      "status": "override",
+      "note": "WUBRG (Treasures pay U/G): untap attackers, extra combat; offered only while Najeela attacks (approx); Warrior tokens not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "extra_combat": "{W}{U}{B}{R}{G}"
       }
     },
     "Namor the Sub-Mariner": {
