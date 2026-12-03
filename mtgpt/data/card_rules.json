@@ -40,6 +40,14 @@
         "extra_combat": "{3}{R}{R}"
       }
     },
+    "Akroma's Memorial": {
+      "status": "override",
+      "note": "creatures you control have flying, first strike, vigilance, trample, haste, pro black/red; modeled as team flying (haste/first strike/protection not modeled)",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "team_flying": true
+      }
+    },
     "Akroma's Will": {
       "status": "parsed",
       "note": "held protection, wipe-proof; cast for team double strike when that wins the round",
@@ -462,9 +470,9 @@
       "reviewed": "2026-10-01"
     },
     "Chaos Warp": {
-      "status": "ignored",
-      "note": "removal; affects opponents only (not counted as held)",
-      "reviewed": "2026-10-16"
+      "status": "parsed",
+      "note": "spot removal (tucks a permanent); held as an answer to win attempts",
+      "reviewed": "2026-12-03"
     },
     "Chatterfang, Squirrel General": {
       "status": "override",
@@ -1464,6 +1472,14 @@
       "reviewed": "2026-12-02",
       "rule": {
         "grants_menace": "Assassin"
+      }
+    },
+    "Intimidation": {
+      "status": "override",
+      "note": "team fear: only artifact or black creatures can block; modeled as team unblockable (over-credits vs artifact/black blockers)",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "team_unblockable": true
       }
     },
     "Into the Roil": {

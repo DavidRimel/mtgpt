@@ -822,3 +822,13 @@ def test_a_conditional_self_only_keyword_is_still_not_protection(
     """The mask has to survive the clause continuing past the keyword."""
     tags = classify(card(name, type_line, oracle, keywords=keywords))
     assert F.PROTECTION not in tags, sorted(t.value for t in tags)
+
+
+@pytest.mark.parametrize("name, text", [
+    ("Chaos Warp", "The owner of target permanent shuffles it into their library, then reveals "
+                   "the top card of their library. If it's a permanent card, they put it onto "
+                   "the battlefield."),
+    ("Spin Into Myth", "Put target creature on top of its owner's library, then fateseal 2."),
+])
+def test_library_tuck_is_spot_removal(name, text):
+    assert Function.SPOT_REMOVAL in classify(card(name, "Instant", text))

@@ -61,7 +61,10 @@ _SPOT_REMOVAL = re.compile(
     r"(?:destroy|exile)\s+(?:up to \w+ )?target\b(?![^.]{0,45}?you control)|"
     r"target\s+(?:creature|permanent|player)\s+(?:gets\s+-|sacrifices)|"
     r"deals\s+\S+\s+damage to (?:any target|target \w+)|"
-    r"return target [^.]{0,60}?to (?:its|their) owner'?s hand",
+    r"return target [^.]{0,60}?to (?:its|their) owner'?s hand|"
+    r"owner of target (?:creature|permanent|nonland permanent) shuffles it into|"
+    r"put target (?:creature|permanent|nonland permanent) (?:on top of|on the bottom of|into) "
+    r"its owner'?s library",
     re.IGNORECASE,
 )
 #: A sweeper must name a NON-LAND permanent type. Both branches use the same
