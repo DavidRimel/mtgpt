@@ -271,3 +271,14 @@ def test_breath_without_a_replacer_spends_a_treasure_per_combat():
                    engine={"Fury Aura": BREATH_RULE}), PASS)
     assert s.treasures < 3
     assert s.opponent_life_lost > 3 * 3 + 2
+
+
+def test_breath_needs_an_animated_treasure_to_connect_not_just_any_creature():
+    # A flier connects but every Treasure is walled: the Treasure Breath would
+    # sacrifice dealt no combat damage, so there is no extra combat.
+    flier = card("Sky Dragon", "Creature — Dragon", "", mana_cost="{3}{R}", power=5.0,
+                 identity="R", keywords=("Flying",))
+    s = apply(game(BREATH, flier, treasures=3, blockers=walls(2),
+                   on_board=["Fury Aura", "Sky Dragon"], engine={"Fury Aura": BREATH_RULE}), PASS)
+    assert s.opponent_life_lost == 5
+    assert s.treasures == 3
