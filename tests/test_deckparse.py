@@ -119,3 +119,13 @@ def test_bom_on_first_line_does_not_drop_entry():
     # A UTF-8 BOM on the first line should not cause the entry to be dropped.
     deck = parse("﻿1 Sol Ring\n2 Forest\n")
     assert [(e.qty, e.name) for e in deck.entries] == [(1, "Sol Ring"), (2, "Forest")]
+
+
+def test_every_moxfield_tag_is_kept_spaces_included():
+    deck = parse("1 Smothering Tithe (CMM) 51 #treasure production #treasure engine\n"
+                 "1 Sol Ring #!ramp\n1 Island\n")
+    tithe, ring, island = deck.entries
+    assert tithe.tags == ("treasure production", "treasure engine")
+    assert tithe.category == "treasure production"
+    assert ring.tags == ("ramp",)
+    assert island.tags == ()

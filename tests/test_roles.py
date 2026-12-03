@@ -118,3 +118,61 @@ def test_a_card_listed_with_no_custom_role_is_not_untagged():
     roles = load_roles({"roles": {"Treasure engines": {"target": [1, 2]}},
                         "cards": {"Scroll One": [], "Bear": ["creatures"]}})
     assert count_roles(deck(SCROLL1, BEAR, TITHE), roles)["untagged"] == ["Smothering Tithe"]
+
+
+# --- Moxfield tag sync ------------------------------------------------------------
+
+from mtgpt.deckparse import parse
+from mtgpt.roles import export_list, merge_tags
+
+
+def test_a_role_without_a_target_is_counted_but_not_floored():
+    roles = load_roles({"roles": {"Treasure engines": {"target": None}},
+                        "cards": {"Smothering Tithe": ["Treasure engines"],
+                                  "Treasure Box": ["Treasure engines"]}})
+    row = by_name(count_roles(deck(TITHE, BOX), roles))["Treasure engines"]
+    assert row.count == 2 and row.status == "untargeted"
+    assert role_floors(deck(TITHE, BOX), deck(BEAR), roles)[0] == []
+
+
+def test_per_card_lists_roles_fewest_first_and_what_each_holds():
+    idol = card("Gold Idol", "Artifact", "Whenever you attack, you gain 1 life.")
+    roles = load_roles({"roles": {"Treasure engines": {"target": [2, 4]},
+                                  "card advantage": {"target": None}},
+                        "cards": {"Smothering Tithe": ["Treasure engines", "card advantage"],
+                                  "Gold Idol": ["Treasure engines"], "Bear": []}})
+    rows = count_roles(deck(TITHE, idol, BEAR), roles)["per_card"]
+    assert [r["card"] for r in rows] == ["Bear", "Gold Idol", "Smothering Tithe"]
+    tithe = rows[-1]
+    assert tithe["roles"] == ["Treasure engines", "card advantage"] and tithe["count"] == 2
+    assert tithe["holds"] == ["Treasure engines"]  # 2 engines, minimum 2: cutting either drops it
+    bear = rows[0]
+    assert bear["roles"] == ["creatures"] and bear["holds"] == []
+
+
+def test_merge_tags_adds_new_roles_without_targets_and_replaces_listed_cards():
+    data = {"roles": {"ramp": {"target": [10, 12]}},
+            "cards": {"Sol Ring": ["ramp"], "Bear": ["old"]}}
+    listed = parse("1 Bear #creature pump #treasure engine\n1 Sol Ring\n1 Island\n").entries
+    merged = merge_tags(data, listed)
+    assert merged["roles"]["creature pump"] == {"target": None}
+    assert merged["roles"]["treasure engine"] == {"target": None}
+    assert merged["roles"]["ramp"] == {"target": [10, 12]}
+    assert merged["cards"]["Bear"] == ["creature pump", "treasure engine"]
+    assert merged["cards"]["Sol Ring"] == ["ramp"]  # no tags on its line: kept
+    assert "Island" not in merged["cards"]
+    load_roles(merged)  # still valid
+
+
+def test_merge_tags_starts_a_file_from_nothing():
+    merged = merge_tags(None, parse("1 Bear #beater\n").entries)
+    assert merged == {"roles": {"beater": {"target": None}}, "cards": {"Bear": ["beater"]}}
+
+
+def test_export_list_writes_each_cards_tags_in_moxfield_form():
+    roles = load_roles({"roles": {"treasure engine": {"target": None}},
+                        "cards": {"Smothering Tithe": ["treasure engine", "draw"]}})
+    text = "Commander\n1 Treasure Boss\n\nDeck\n1 Smothering Tithe\n1 Bear\n30 Forest\n"
+    assert export_list(text, roles).splitlines() == [
+        "1 Treasure Boss *CMDR*", "1 Smothering Tithe #treasure engine #draw", "1 Bear",
+        "30 Forest"]

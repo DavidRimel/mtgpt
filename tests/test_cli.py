@@ -650,3 +650,18 @@ def test_project_roles_command(monkeypatch, tmp_path, capsys):
                             "--root", str(tmp_path))
     assert code == 0 and out["data"] == {"slug": "vihaan"}
     assert seen == {"root": str(tmp_path), "slug": "vihaan", "version": "v60"}
+
+
+def test_project_tags_import_and_export_commands(tmp_path, capsys):
+    deck_file = tmp_path / "list.txt"
+    deck_file.write_text(LIST_TEXT)
+    root = str(tmp_path / "decks")
+    run_project(capsys, "new", "--root", root, "--name", "Hapatra", "--bracket", "3",
+                "--file", str(deck_file))
+    tagged = tmp_path / "tagged.txt"
+    tagged.write_text("1 Sol Ring #ramp\n")
+    code, out = run_project(capsys, "tags-import", "hapatra", "--root", root,
+                            "--file", str(tagged))
+    assert code == 0 and out["data"]["new_roles"] == ["ramp"]
+    code, out = run_project(capsys, "export", "hapatra", "--root", root)
+    assert code == 0 and "1 Sol Ring #ramp" in out["data"]["text"]

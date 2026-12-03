@@ -75,6 +75,8 @@ class DeckEntry:
     collector_number: str | None = None
     category: str | None = None
     is_commander: bool = False
+    #: Every `#tag` on the line (Moxfield tags; a leading `!` is dropped).
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

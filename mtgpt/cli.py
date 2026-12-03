@@ -238,6 +238,16 @@ def build_parser() -> argparse.ArgumentParser:
                                 help="Role counts against roles.json targets")
     roles_cmd.add_argument("slug")
     roles_cmd.add_argument("--version", help="Which version (default: the best)")
+    tags_cmd = psub.add_parser("tags-import", parents=[root_opt],
+                               help="Fold a Moxfield list's #tags into roles.json")
+    tags_cmd.add_argument("slug")
+    src = tags_cmd.add_mutually_exclusive_group()
+    src.add_argument("--file")
+    src.add_argument("--stdin", action="store_true")
+    export_cmd = psub.add_parser("export", parents=[root_opt],
+                                 help="A version in Moxfield paste form, with its tags")
+    export_cmd.add_argument("slug")
+    export_cmd.add_argument("--version", help="Which version (default: the best)")
     for name, help_text in (("note", "Record how a real game went"),
                             ("log", "Append markdown to the tuning log")):
         cmd = psub.add_parser(name, parents=[root_opt], help=help_text)
@@ -448,6 +458,13 @@ def _project(args, command: str, client=None) -> int:
         _emit(command, projects.set_best(root, args.slug, args.version, primary=args.primary))
     elif action == "stage":
         _emit(command, projects.set_stage(root, args.slug, args.stage))
+    elif action == "tags-import":
+        text = _read_deck_text(args, command)
+        if text is None:
+            return EXIT_USER_ERROR
+        _emit(command, api.project_tags_import(root, args.slug, text))
+    elif action == "export":
+        _emit(command, api.project_export(root, args.slug, args.version))
     elif action == "roles":
         _emit(command, api.project_roles(root, args.slug, args.version, client=client))
     else:

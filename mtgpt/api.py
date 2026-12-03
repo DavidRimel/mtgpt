@@ -1227,23 +1227,74 @@ def project_roles(root, slug: str, version: str | None = None, *,
 
     from . import projects
 
+    version, text = _project_version(root, slug, version)
+    roles = load_roles(_roles_data(root, slug, required=True))
+    report = count_roles(_resolved(text, client), roles)
+    return {"slug": slug, "version": version,
+            "roles": [{"role": rc.role.name, "target": list(rc.role.target) if rc.role.target else None,
+                       "count": rc.count,
+                       "status": rc.status, "standard": rc.role.standard, "why": rc.role.why,
+                       "cards": list(rc.cards)} for rc in report["roles"]],
+            "untagged": report["untagged"], "missing": report["missing"],
+            "per_card": report["per_card"]}
+
+
+def _project_version(root, slug: str, version: str | None) -> tuple[str, str]:
+    """(version, its decklist text): the named version, else the best, else the latest."""
+    from pathlib import Path
+
+    from . import projects
+
     project = projects.load(root, slug)
     saved = projects.versions(root, slug)
     version = version or project.get("best") or (saved[-1] if saved else None)
     if version not in saved:
-        raise projects.ProjectError(f"{slug} has no version {version!r}; it has {', '.join(saved) or 'none'}")
+        raise projects.ProjectError(
+            f"{slug} has no version {version!r}; it has {', '.join(saved) or 'none'}")
+    return version, (Path(root) / slug / f"{version}.txt").read_text(encoding="utf-8")
+
+
+def _roles_data(root, slug: str, *, required: bool) -> dict | None:
+    import json
+    from pathlib import Path
+
     path = Path(root) / slug / "roles.json"
     if not path.exists():
-        raise RolesError(str(path), "no roles file yet: write one before counting roles")
+        if required:
+            raise RolesError(str(path), "no roles file yet: write one before counting roles")
+        return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise RolesError(str(path), f"is not valid JSON: {exc}") from exc
-    roles = load_roles(data)
-    text = (Path(root) / slug / f"{version}.txt").read_text(encoding="utf-8")
-    report = count_roles(_resolved(text, client), roles)
-    return {"slug": slug, "version": version,
-            "roles": [{"role": rc.role.name, "target": list(rc.role.target), "count": rc.count,
-                       "status": rc.status, "standard": rc.role.standard, "why": rc.role.why,
-                       "cards": list(rc.cards)} for rc in report["roles"]],
-            "untagged": report["untagged"], "missing": report["missing"]}
+
+
+def project_tags_import(root, slug: str, text: str) -> dict:
+    """Fold a Moxfield list's `#tags` into the project's roles.json."""
+    import json
+    from pathlib import Path
+
+    from . import projects
+    from .deckparse import parse
+    from .roles import merge_tags
+
+    projects.load(root, slug)
+    before = _roles_data(root, slug, required=False)
+    parsed = parse(text)
+    entries = parsed.commanders + parsed.entries
+    merged = merge_tags(before, entries)
+    load_roles(merged)
+    path = Path(root) / slug / "roles.json"
+    path.write_text(json.dumps(merged, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    old = set((before or {}).get("roles", {}))
+    return {"slug": slug, "cards_tagged": sum(1 for e in entries if e.tags),
+            "new_roles": [r for r in merged["roles"] if r not in old]}
+
+
+def project_export(root, slug: str, version: str | None = None) -> dict:
+    """The version's list in Moxfield paste form, each card with its tags."""
+    from .roles import export_list
+
+    version, text = _project_version(root, slug, version)
+    data = _roles_data(root, slug, required=False) or {"roles": {}}
+    return {"slug": slug, "version": version, "text": export_list(text, load_roles(data))}

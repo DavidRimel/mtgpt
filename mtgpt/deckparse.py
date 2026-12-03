@@ -91,6 +91,7 @@ def parse(text: str) -> ParsedDeck:
 def _parse_entry(line: str, *, section: str) -> DeckEntry | None:
     """Parse one non-empty, non-header line. Returns None if it is not an entry."""
     category: str | None = None
+    tags: tuple[str, ...] = ()
     flags: list[str] = []
 
     def take_flag(match: re.Match[str]) -> str:
@@ -99,7 +100,9 @@ def _parse_entry(line: str, *, section: str) -> DeckEntry | None:
 
     tag_block = _TAG_BLOCK_RE.search(line)
     if tag_block:
-        category = tag_block.group("rest").split("#")[0].strip()
+        tags = tuple(t.strip().lstrip("!").strip() for t in tag_block.group("rest").split("#")
+                     if t.strip().lstrip("!").strip())
+        category = tags[0] if tags else None
         line = line[: tag_block.start()].strip()
 
     line = _FLAG_RE.sub(take_flag, line).strip()
@@ -128,6 +131,7 @@ def _parse_entry(line: str, *, section: str) -> DeckEntry | None:
         collector_number=collector_number,
         category=category,
         is_commander=is_commander,
+        tags=tags,
     )
 
 
@@ -151,5 +155,6 @@ def _merge(entries: list[DeckEntry]) -> tuple[DeckEntry, ...]:
                 collector_number=existing.collector_number or entry.collector_number,
                 category=existing.category or entry.category,
                 is_commander=existing.is_commander or entry.is_commander,
+                tags=existing.tags + tuple(t for t in entry.tags if t not in existing.tags),
             )
     return tuple(merged.values())

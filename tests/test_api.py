@@ -922,3 +922,28 @@ def test_project_roles_unknown_version_is_a_project_error(tmp_path):
     (root / "atraxa" / "roles.json").write_text(json.dumps({"roles": {}}))
     with pytest.raises(projects.ProjectError):
         api.project_roles(root, "atraxa", "v99", client=deck_client())
+
+
+def test_project_tags_import_then_export_round_trips(tmp_path):
+    from mtgpt import projects
+    root = tmp_path / "decks"
+    projects.create(root, "Atraxa", deck_text(), bracket=3)
+    tagged = "1 Sol Ring (C21) 263 #ramp #mana rock\n1 Cultivate #ramp\n"
+    result = api.project_tags_import(root, "atraxa", tagged)
+    assert result == {"slug": "atraxa", "cards_tagged": 2, "new_roles": ["ramp", "mana rock"]}
+    saved = json.loads((root / "atraxa" / "roles.json").read_text())
+    assert saved["cards"]["Sol Ring"] == ["ramp", "mana rock"]
+    out = api.project_export(root, "atraxa", None)
+    assert out["version"] == "v1"
+    assert "1 Sol Ring #ramp #mana rock" in out["text"].splitlines()
+    assert out["text"].splitlines()[0].endswith("*CMDR*")
+
+
+def test_project_roles_includes_the_per_card_table(tmp_path):
+    from mtgpt import projects
+    root = tmp_path / "decks"
+    projects.create(root, "Atraxa", deck_text(), bracket=3)
+    api.project_tags_import(root, "atraxa", "1 Sol Ring #mana rock #ramp\n")
+    result = api.project_roles(root, "atraxa", None, client=deck_client())
+    ring = next(r for r in result["per_card"] if r["card"] == "Sol Ring")
+    assert ring["roles"][:2] == ["mana rock", "ramp"]

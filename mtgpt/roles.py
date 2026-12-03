@@ -37,7 +37,8 @@ class RolesError(MtgptError):
 @dataclass(frozen=True)
 class Role:
     name: str
-    target: tuple[int, int]
+    #: (min, max), or None: counted but not floored until a target is agreed.
+    target: tuple[int, int] | None
     standard: bool
     why: str = ""
 
@@ -63,6 +64,8 @@ class RoleCount:
 
     @property
     def status(self) -> str:
+        if self.role.target is None:
+            return "untargeted"
         low, high = self.role.target
         return "low" if self.count < low else "high" if self.count > high else "ok"
 
@@ -79,7 +82,12 @@ def load_roles(data) -> Roles:
         where = f"roles.{name}"
         if not isinstance(spec, dict):
             raise RolesError(where, "must be an object with a target")
-        target = spec.get("target")
+        if "target" not in spec:
+            raise RolesError(f"{where}.target", "is required: [min, max], or null for none yet")
+        target = spec["target"]
+        if target is None:
+            roles.append(Role(name, None, name in STANDARD_ROLES, str(spec.get("why", ""))))
+            continue
         if (not isinstance(target, list) or len(target) != 2
                 or not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0
                            for n in target)
@@ -154,7 +162,59 @@ def count_roles(deck: ResolvedDeck, roles: Roles,
     for _, card in deck.cards:
         present.update(_keys(card))
     missing = [roles.spelled.get(k, k) for k in roles.cards if k not in present]
-    return {"roles": counts, "untagged": untagged, "missing": missing}
+    return {"roles": counts, "untagged": untagged, "missing": missing,
+            "per_card": _per_card(deck, roles, tags, counts)}
+
+
+def _per_card(deck: ResolvedDeck, roles: Roles, tags: dict[str, frozenset[Function]],
+              counts: list[RoleCount]) -> list[dict]:
+    """Each nonland card's roles (hand tags, then automatic standard roles) and
+    the roles it holds: ones at or below their minimum, which cutting it would
+    break. Fewest roles first — the cut candidates."""
+    at_min = {rc.role.name for rc in counts
+              if rc.role.target is not None and rc.count <= rc.role.target[0]}
+    rows = []
+    for _, card in deck.cards:
+        if card.is_land:
+            continue
+        names = list(_custom_tags(card, roles) or ())
+        auto = {f.value for f in tags.get(card.name, frozenset())} & STANDARD_ROLES
+        if "Creature" in card.front_type_line:
+            auto.add("creatures")
+        names += sorted(auto - set(names))
+        rows.append({"card": card.name, "roles": names, "count": len(names),
+                     "holds": [n for n in names if n in at_min]})
+    return sorted(rows, key=lambda r: (r["count"], r["card"]))
+
+
+def merge_tags(data: dict | None, entries) -> dict:
+    """Fold a Moxfield list's `#tags` into a roles file's data. A card with tags
+    on its line gets exactly those; others keep theirs. A tag name not yet a
+    role becomes one with no target."""
+    out = {"roles": dict((data or {}).get("roles", {})),
+           "cards": dict((data or {}).get("cards", {}))}
+    known = {k.casefold(): k for k in out["cards"]}
+    for entry in entries:
+        if not entry.tags:
+            continue
+        for tag in entry.tags:
+            out["roles"].setdefault(tag, {"target": None})
+        out["cards"].pop(known.get(entry.name.casefold(), entry.name), None)
+        out["cards"][entry.name] = list(entry.tags)
+    return out
+
+
+def export_list(text: str, roles: Roles) -> str:
+    """The decklist in Moxfield paste form, each card followed by its tags."""
+    from .deckparse import parse
+
+    parsed = parse(text)
+    lines = [f"{e.qty} {e.name} *CMDR*" for e in parsed.commanders]
+    for e in parsed.entries:
+        key = e.name.casefold()
+        tags = roles.cards.get(key) or roles.cards.get(key.split(" // ")[0]) or ()
+        lines.append(" ".join([f"{e.qty} {e.name}"] + [f"#{t}" for t in tags]))
+    return "\n".join(lines) + "\n"
 
 
 def role_floors(before: ResolvedDeck, after: ResolvedDeck, roles: Roles
@@ -167,7 +227,8 @@ def role_floors(before: ResolvedDeck, after: ResolvedDeck, roles: Roles
     rejected = [f"{rc.role.name}: {rc.count} is below the minimum {rc.role.target[0]} "
                 f"(was {was[rc.role.name]})"
                 for rc in now["roles"]
-                if not rc.role.standard and rc.count < rc.role.target[0]
+                if not rc.role.standard and rc.role.target is not None
+                and rc.count < rc.role.target[0]
                 and rc.count < was[rc.role.name]]
     old_names = {card.name for _, card in before.cards}
     warnings = [f"untagged: {name}" for name in now["untagged"] if name not in old_names]
