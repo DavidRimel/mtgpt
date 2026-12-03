@@ -285,6 +285,26 @@ def _multipliers(state: GameState, offered: set) -> list[str]:
     return out
 
 
+_ARMY_SCOPES = ("creature", "artifact", "Assassin", "Construct")
+
+
+def _evasion_needed(state: GameState, offered: set) -> list[str]:
+    """With a Treasure army out that a walled table stops, a tutor finds team
+    evasion that reaches it (team flying or unblockable, or flying granted to
+    artifacts or creatures) — the army is the deck's damage."""
+    board = [state.goal.engine_for(p.name) for p in state.battlefield if p.card is not None]
+    if not any(b is not None and b.animate_treasures for b in board) or state.treasures < 3:
+        return []
+    if army_gets_through(state, state.turn):
+        return []
+
+    def lifts(name):
+        spec = state.goal.engine_for(name)
+        return spec is not None and (spec.team_flying or spec.team_unblockable
+                                     or spec.grants_flying in _ARMY_SCOPES)
+    return sorted(n for n in offered if n is not None and lifts(n))
+
+
 def _answer_needed(state: GameState, offered: set) -> list[str]:
     """With an opponent's win attempt due by next round and no answer held, a
     tutor finds one first — free answers before ones that cost mana."""
@@ -427,7 +447,8 @@ def _tutor_choice(state: GameState, legal: list[dict]) -> dict:
     highest-priority, most expensive card available."""
     offered = {a["tutor"] for a in legal}
     present = {p.name for p in state.battlefield} | {state.cards[i].name for i in state.hand}
-    wanted = (_answer_needed(state, offered) + _combo_halves(state) + _closest_combo(state, offered)
+    wanted = (_answer_needed(state, offered) + _evasion_needed(state, offered)
+              + _combo_halves(state) + _closest_combo(state, offered)
               + _multipliers(state, offered)
               + list(_plan_names(state))
               + [name for name, _ in state.goal.engine])

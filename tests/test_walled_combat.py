@@ -208,3 +208,16 @@ def test_no_extra_combat_tutor_for_a_walled_army():
                       extra={"walled_from_turn": None})
     open_table.treasures = open_table.army = 4
     assert _multipliers(open_table, {"Aggravated Assault"}) == ["Aggravated Assault"]
+
+
+def test_a_tutor_fetches_team_evasion_for_a_walled_army():
+    from mtgpt.goldfish.policy import _evasion_needed
+    memorial = card("Flying Memorial", "Artifact", "", mana_cost="{7}", identity="U")
+    engine = {"Treasure Boss": {"animate_treasures": 3}, "Flying Memorial": {"team_flying": True}}
+    walled = game(VIHAAN, memorial, ASSAULT, turn=5, engine={**engine, **TREASURE_ARMY},
+                  on_board=["Treasure Boss"])
+    walled.treasures = walled.army = 4
+    assert _evasion_needed(walled, {"Flying Memorial", "Aggravated Assault"}) == ["Flying Memorial"]
+    early = game(VIHAAN, memorial, turn=2, engine=engine, on_board=["Treasure Boss"])
+    early.treasures = early.army = 4
+    assert _evasion_needed(early, {"Flying Memorial"}) == []
