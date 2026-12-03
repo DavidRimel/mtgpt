@@ -105,3 +105,30 @@ base problem regardless of how the totals look.
 
 Hybrid pips count toward both colors, which overstates demand slightly. That
 is the safe direction to be wrong in.
+
+## Roles: the standard counts and the deck's own
+
+The bands above are the standard roles. Every deck also has roles of its own that
+follow from what it is trying to do — for a Treasure-attack deck: passive Treasure
+engines (Smothering Tithe), Treasure evasion, protection for the army. Counting
+those is how the user builds, so every project carries `decks/<slug>/roles.json`
+(local, never committed):
+
+```json
+{"roles": {"draw": {"target": [8, 12]},
+           "creatures": {"target": [12, 20]},
+           "Treasure engines": {"target": [6, 8], "why": "passive Treasure every turn"},
+           "Treasure evasion": {"target": [4, 6]}},
+ "cards": {"Smothering Tithe": ["Treasure engines", "draw"]}}
+```
+
+- Standard roles are `land`, `ramp`, `draw`, `spot_removal`, `sweeper`,
+  `protection` and `creatures`, counted by the classifier (creatures: front face).
+  A hand tag for one adds a card the classifier missed, once.
+- Every other name is a custom role, counted only from `cards`. A card can fill
+  several roles — prefer those.
+- `creatures` has no default band; give it one per deck when it matters.
+- `python3 -m mtgpt.cli project roles <slug>` prints counts, status, untagged
+  nonland cards and tagged cards no longer in the deck. `scorecard --roles`
+  rejects a swap that drops a custom role below its minimum (unless it was
+  already there and gets no worse).

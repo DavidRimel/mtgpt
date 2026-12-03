@@ -53,7 +53,14 @@ then use `python3.12` wherever this skill says `python3`. Do not continue on an 
    propose fixes, and with the user's OK `project save` the fixed list.
 5. **Goal:** ask the win state and the commander's thing; write `decks/<slug>/goal.json`
    (`references/goldfish.md`). Add `"target_round"` only if the user wants other than the
-   bracket default (1–2 → 7, 3 → 5, 4 → 4, 5 → 3). Show it; confirm.
+   bracket default (1–2 → 7, 3 → 5, 4 → 4, 5 → 3). Show it; confirm. Combat is walled
+   from turn 4 by default (only evasion connects; menace through 6) — the user's own rule.
+6. **Roles:** from what the deck aims to do, propose its own roles with target ranges
+   (Vihaan: passive Treasure engines 6–8, Treasure evasion 4–6, army protection…) next to
+   the standard ones (draw, removal, protection, creatures…). With the user's OK write
+   `decks/<slug>/roles.json` and tag every nonland card (multi-role cards carry several;
+   `references/deckbuilding-hygiene.md`, Roles). Check with
+   `python3 -m mtgpt.cli project roles <slug>` until nothing is untagged.
    `python3 -m mtgpt.cli project stage <slug> scan`.
 
 ## Stage 1 — scan
@@ -76,7 +83,8 @@ pre-scan the candidates. Then `project stage <slug> tune`.
 
 ## Stage 3 — tune
 
-Follow `references/tuning-loop.md`: baseline `scorecard` (record it with `project best ... --primary`; re-score and re-record whenever `goal.json` changes), then one swap at a time — save,
+Follow `references/tuning-loop.md`: pass `--roles decks/<slug>/roles.json` to every
+`scorecard` and show the role table in reports. Baseline `scorecard` (record it with `project best ... --primary`; re-score and re-record whenever `goal.json` changes), then one swap at a time — save,
 judge against the best version, act on the verdict, log it — with a checkpoint after 10
 swaps or 3 non-keeps in a row. The user chooses continue, change direction, or stop.
 

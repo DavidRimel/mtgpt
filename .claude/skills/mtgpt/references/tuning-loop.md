@@ -2,7 +2,8 @@
 
 ## The scorecard
 
-    python3 -m mtgpt.cli scorecard --file decks/<slug>/<best>.txt --goal decks/<slug>/goal.json --bracket <N>
+    python3 -m mtgpt.cli scorecard --file decks/<slug>/<best>.txt --goal decks/<slug>/goal.json --bracket <N> \
+        --roles decks/<slug>/roles.json
 
 reports wins by the target round (primary), win rate, commander on curve,
 interaction held while live (`covered`), opponent win attempts answered and
@@ -19,9 +20,10 @@ short colors, `weaknesses` (worst first), and `card_impact` per card.
 ## Judging a swap
 
     python3 -m mtgpt.cli scorecard --file decks/<slug>/<best>.txt --file decks/<slug>/<new>.txt \
-        --goal decks/<slug>/goal.json --bracket <N> --combos decks/<slug>/combos.json
+        --goal decks/<slug>/goal.json --bracket <N> --combos decks/<slug>/combos.json \
+        --roles decks/<slug>/roles.json
 
-- **rejected** — the floors failed (a new Commander-rules error such as deck size or color identity, a category below its audit minimum, or a new bracket
+- **rejected** — the floors failed (a new Commander-rules error such as deck size or color identity, a category below its audit minimum, one of the deck's own roles below its minimum, or a new bracket
   error). Nothing was simmed. Pick a different cut.
 - **keep** — primary up ≥ 1.5 points, no guard broken. `project best <slug> <new> --primary <value>`.
 - **revert** — primary down, or a guard broken (on-curve −3, covered −3, opponent-win
@@ -47,7 +49,10 @@ not a land a short color needs. A card with `measurable: false` is never cut on
 its numbers — its value (removal, counters) is invisible to a goldfish.
 A swap that takes a category (draw, ramp, removal, wipes, protection, lands) below its
 audit minimum, unless the old list was already at or below that count, comes back `rejected` with no
-sim: pick the cut from a category with room, or swap within the category. `classify`
+sim: pick the cut from a category with room, or swap within the category. The deck's
+own roles (`roles.json`) work the same way: rank adds by which roles are `low` and cuts
+from roles that are `high`, and tag the card coming in (`untagged: <name>` in
+`floors.warnings` means it was not) before the next swap. `classify`
 the cut and the card coming in before saving; a `rejected` version stays saved, so
 log the rejection and number the next try as the next version.
 
@@ -56,12 +61,15 @@ log the rejection and number the next try as the next version.
 1. Baseline: scorecard the best version; name the top weakness. Record it:
    `python3 -m mtgpt.cli project best <slug> <best> --primary <score.primary>`. Whenever
    `goal.json` changes, re-score the baseline and re-record it — numbers from the old goal
-   are not comparable.
+   are not comparable. The same holds for engine rule changes: decks scored before
+   walled combat (2026-12-03) need a new baseline.
 2. Pick a swap: in — a `research.md` candidate for that weakness, multi-job first;
    out — chosen as above.
 3. Write the new list, `project save <slug> --file new.txt --note "+In -Out (why)"`.
 4. Judge it against the best version; act on the verdict.
 5. Log it: `project log <slug> "v12 vs v8: keep +2.1 (on-curve 68→72) — +In -Out"`.
+   Every report and checkpoint shows the role table (`project roles <slug>`): each
+   role's count against its target.
 6. One swap at a time; pairs only when the cards need each other.
 7. Once per checkpoint round, test ±1 land the same way.
 8. **Checkpoint** after 10 swaps tried or 3 non-keeps in a row: show the best

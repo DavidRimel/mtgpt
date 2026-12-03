@@ -84,6 +84,10 @@ that you assumed it.
 
 ### Tune a deck
 
+Before anything else, `python3 -m mtgpt.cli project roles <slug>` shows the deck's
+role table (standard and its own roles from `roles.json`); pass `--roles` to
+`scorecard` so the deck's own roles join the floors.
+
 1. `python3 -m mtgpt.cli audit --file deck.txt` to find under-served
    categories (status `low` with a `delta`).
 2. `python3 -m mtgpt.cli suggest --file deck.txt --bracket 3 --limit 10` for
