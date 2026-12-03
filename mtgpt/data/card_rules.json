@@ -519,6 +519,15 @@
         "coat_of_arms": true
       }
     },
+    "Coin of Mastery": {
+      "status": "override",
+      "note": "taps for a Treasure each turn (modeled as one per upkeep); +1/+1 counters for artifact mana not modeled",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
+      }
+    },
     "Collective Resistance": {
       "status": "parsed",
       "note": "protection/removal held",
@@ -1064,6 +1073,14 @@
       "status": "parsed",
       "note": "free counterspell held as an answer",
       "reviewed": "2026-10-01"
+    },
+    "Forging the Tyrite Sword": {
+      "status": "override",
+      "note": "saga: Treasure on I and II (modeled as 2 Treasures); III tutors an Equipment (Skullclamp) — not modeled, so the sim undervalues it",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "treasure_once": 2
+      }
     },
     "Frantic Search": {
       "status": "override",
@@ -2892,6 +2909,15 @@
       "rule": {
         "on": "creature_dies",
         "drain": 1
+      }
+    },
+    "The Misty Mountains Cold": {
+      "status": "override",
+      "note": "saga: a Treasure each chapter; with 4+ Treasures it sacrifices for a 6/6 flying Dragon (not modeled); modeled as a Treasure per upkeep",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
       }
     },
     "The Notary Hobbits": {
