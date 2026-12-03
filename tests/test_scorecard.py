@@ -239,3 +239,21 @@ def test_a_bad_target_round_is_a_goal_error(value):
     with pytest.raises(GoalError) as err:
         sc.run_scorecard([deck()], NEVER_GOAL | {"target_round": value}, bracket=3, games=5)
     assert err.value.field == "target_round"
+
+
+def test_floors_reject_dropping_a_custom_role_below_its_minimum():
+    from mtgpt.roles import load_roles
+    roles = load_roles({"roles": {"Removal suite": {"target": [5, 8]}},
+                        "cards": {f"Removal {i}": ["Removal suite"] for i in range(6)}})
+    before = deck(*[removal(i) for i in range(6)], lands=37)
+    after = deck(*[removal(i) for i in range(4)], BEAR, SOL_RING, lands=37)
+    result = sc.floors(before, after, 3, roles=roles)
+    assert not result["ok"]
+    assert "Removal suite: 4 is below the minimum 5 (was 6)" in result["rejected"]
+    assert "untagged: Grizzly Bears" in result["warnings"]
+
+
+def test_floors_without_roles_ignore_custom_roles():
+    before = deck(*[removal(i) for i in range(6)], lands=37)
+    after = deck(*[removal(i) for i in range(5)], BEAR, lands=37)
+    assert sc.floors(before, after, 3)["ok"]

@@ -887,3 +887,29 @@ def test_scorecard_rejects_a_candidate_with_a_new_rules_error():
     goal = {"archetype": "custom", "thing": "commander", "win": {"opponent_life_lost": 10 ** 6}}
     result = api.scorecard([text, dupe], goal, bracket=3, games=5, client=client)
     assert result["verdict"]["verdict"] == "rejected" and result["games"] == 0
+
+
+def test_project_roles_reports_counts_for_the_best_version(tmp_path):
+    from mtgpt import projects
+    root = tmp_path / "decks"
+    projects.create(root, "Atraxa", deck_text(), bracket=3)
+    (root / "atraxa" / "roles.json").write_text(json.dumps(
+        {"roles": {"ramp": {"target": [10, 12]}, "Rocks": {"target": [1, 3]}},
+         "cards": {"Sol Ring": ["Rocks"]}}))
+    result = api.project_roles(root, "atraxa", None, client=deck_client())
+    assert result["slug"] == "atraxa" and result["version"] == "v1"
+    rows = {r["role"]: r for r in result["roles"]}
+    assert rows["Rocks"] == {"role": "Rocks", "target": [1, 3], "count": 1, "status": "ok",
+                             "standard": False, "why": "", "cards": ["Sol Ring"]}
+    assert rows["ramp"]["standard"] is True and rows["ramp"]["count"] >= 2
+    assert "Cultivate" in result["untagged"]
+
+
+def test_project_roles_without_a_roles_file_names_the_path(tmp_path):
+    from mtgpt import projects
+    from mtgpt.roles import RolesError
+    root = tmp_path / "decks"
+    projects.create(root, "Atraxa", deck_text(), bracket=3)
+    with pytest.raises(RolesError) as e:
+        api.project_roles(root, "atraxa", None, client=deck_client())
+    assert e.value.field.endswith("atraxa/roles.json")

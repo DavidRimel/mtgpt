@@ -45,6 +45,7 @@ from pathlib import Path
 
 from . import api, projects, tagger
 from .errors import DeckStructureError, MtgptError, SourceUnavailable, UnresolvedCards
+from .roles import load_roles
 from .scryfall import ScryfallClient
 
 EXIT_OK = 0
@@ -181,6 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Once to score a deck; twice to judge the second against the first")
     score_cmd.add_argument("--bracket", type=int, required=True, choices=[1, 2, 3, 4, 5])
     score_cmd.add_argument("--combos", help="The commander's cached card-combos JSON")
+    score_cmd.add_argument("--roles", help="The deck's roles.json: custom roles join the floors")
     _add_goldfish_options(score_cmd, games=True)
 
     scan = sub.add_parser("goldfish-scan", help="How the sim models every card; what needs review")
@@ -232,6 +234,10 @@ def build_parser() -> argparse.ArgumentParser:
     stage = psub.add_parser("stage", parents=[root_opt], help="Record the tuning stage")
     stage.add_argument("slug")
     stage.add_argument("stage", choices=projects.STAGES)
+    roles_cmd = psub.add_parser("roles", parents=[root_opt],
+                                help="Role counts against roles.json targets")
+    roles_cmd.add_argument("slug")
+    roles_cmd.add_argument("--version", help="Which version (default: the best)")
     for name, help_text in (("note", "Record how a real game went"),
                             ("log", "Append markdown to the tuning log")):
         cmd = psub.add_parser(name, parents=[root_opt], help=help_text)
@@ -393,10 +399,16 @@ def _scorecard(args, command: str, client) -> int:
                             "message": f'{args.combos} is not card-combos output: '
                                        'expected a "combos" list'}, ok=False)
             return EXIT_USER_ERROR
+    roles = None
+    if args.roles:
+        roles = _read_json(args.roles, command)
+        if roles is _FAILED:
+            return EXIT_USER_ERROR
+        load_roles(roles)  # a malformed file fails here, before any sim runs
     texts = [_read_text_file(path, command) for path in args.file]
     if None in texts:
         return EXIT_USER_ERROR
-    _emit(command, api.scorecard(texts, goal, bracket=args.bracket, combos=combos,
+    _emit(command, api.scorecard(texts, goal, bracket=args.bracket, combos=combos, roles=roles,
                                  games=args.games, turns=args.turns, seed=args.seed,
                                  disruption=not args.no_disruption, client=client))
     return EXIT_OK
@@ -416,7 +428,7 @@ def _card_rule(args, command: str, client) -> int:
     return EXIT_OK
 
 
-def _project(args, command: str) -> int:
+def _project(args, command: str, client=None) -> int:
     root = Path(args.root)
     action = args.project_command
     if action == "list":
@@ -436,6 +448,8 @@ def _project(args, command: str) -> int:
         _emit(command, projects.set_best(root, args.slug, args.version, primary=args.primary))
     elif action == "stage":
         _emit(command, projects.set_stage(root, args.slug, args.stage))
+    elif action == "roles":
+        _emit(command, api.project_roles(root, args.slug, args.version, client=client))
     else:
         (projects.note if action == "note" else projects.log)(root, args.slug, args.text)
         _emit(command, {"slug": args.slug, "logged": True})
@@ -530,7 +544,7 @@ def main(argv: list[str] | None = None, client: ScryfallClient | None = None) ->
         elif command == "card-rule-merge":
             _emit(command, api.card_rule_merge(args.path))
         elif command == "project":
-            return _project(args, command)
+            return _project(args, command, client)
         elif command == "goldfish-scan":
             goal = None
             if args.goal:

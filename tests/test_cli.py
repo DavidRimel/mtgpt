@@ -613,3 +613,40 @@ def test_card_rule_merge_passes_the_path(monkeypatch, capsys, tmp_path):
                         lambda path: {"added": [path], "unchanged": 0, "conflicts": []})
     assert cli.main(["card-rule-merge", str(tmp_path / "theirs.json")]) == 0
     assert json.loads(capsys.readouterr().out)["data"]["added"] == [str(tmp_path / "theirs.json")]
+
+
+def test_scorecard_rejects_a_bad_roles_file_before_simming(tmp_path, capsys):
+    deck_file = tmp_path / "list.txt"
+    deck_file.write_text(LIST_TEXT)
+    roles = tmp_path / "roles.json"
+    roles.write_text(json.dumps({"roles": {"A": {"target": [5, 3]}}}))
+    code = cli.main(["scorecard", "--file", str(deck_file), "--goal", goal_file(tmp_path),
+                     "--bracket", "3", "--roles", str(roles)])
+    out = json.loads(capsys.readouterr().out)
+    assert code == 2 and out["error"]["field"] == "roles.A.target"
+
+
+def test_scorecard_passes_roles_through(monkeypatch, tmp_path, capsys):
+    seen = {}
+    monkeypatch.setattr(cli.api, "scorecard", lambda texts, goal, **kw: seen.update(kw) or {})
+    deck_file = tmp_path / "list.txt"
+    deck_file.write_text(LIST_TEXT)
+    roles = tmp_path / "roles.json"
+    roles.write_text(json.dumps({"roles": {"A": {"target": [1, 3]}}}))
+    assert cli.main(["scorecard", "--file", str(deck_file), "--goal", goal_file(tmp_path),
+                     "--bracket", "3", "--roles", str(roles)]) == 0
+    assert seen["roles"] == {"roles": {"A": {"target": [1, 3]}}}
+
+
+def test_project_roles_command(monkeypatch, tmp_path, capsys):
+    seen = {}
+
+    def fake(root, slug, version, client=None):
+        seen.update(root=str(root), slug=slug, version=version)
+        return {"slug": slug}
+
+    monkeypatch.setattr(cli.api, "project_roles", fake)
+    code, out = run_project(capsys, "roles", "vihaan", "--version", "v60",
+                            "--root", str(tmp_path))
+    assert code == 0 and out["data"] == {"slug": "vihaan"}
+    assert seen == {"root": str(tmp_path), "slug": "vihaan", "version": "v60"}

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from . import card_rules
 from .audit import AuditReport, audit
+from .roles import Roles, load_roles, role_floors
 from .brackets import check
 from .classify import classify_deck
 from .goal import GoalError
@@ -164,7 +165,8 @@ def _ratio(n, total):
     return round(n / total, 4) if total else None
 
 
-def floors(before: ResolvedDeck, after: ResolvedDeck, bracket: int, combos=()) -> dict:
+def floors(before: ResolvedDeck, after: ResolvedDeck, bracket: int, combos=(),
+           roles: Roles | None = None) -> dict:
     """Reasons to reject `after` without simming it.
 
     A category (lands, ramp, draw, removal, wipes, protection) may not drop
@@ -172,6 +174,8 @@ def floors(before: ResolvedDeck, after: ResolvedDeck, bracket: int, combos=()) -
     does not lower it further. A bracket error `before` did not have rejects;
     a new bracket warning (a two-card combo at bracket 3) is passed through.
     `combos` are the commander's Spellbook combos cached at research time.
+    With the deck's `roles`, a custom role may not drop below its minimum
+    either, and an untagged added card is a warning.
     """
     tags_before, tags_after = classify_deck(before), classify_deck(after)
     counts_before = {c.function: c.count for c in audit(before, tags_before).categories}
@@ -191,6 +195,10 @@ def floors(before: ResolvedDeck, after: ResolvedDeck, bracket: int, combos=()) -
                 <= _magnitude(finding.code, old, assembled_before)):
             continue
         (rejected if finding.severity is Severity.ERROR else warnings).append(finding.message)
+    if roles is not None:
+        role_rejected, role_warnings = role_floors(before, after, roles)
+        rejected += role_rejected
+        warnings += role_warnings
     return {"ok": not rejected, "rejected": rejected, "warnings": warnings}
 
 
@@ -234,7 +242,8 @@ def _magnitude(code: str, report, assembled: tuple[dict, ...]) -> int:
 
 def run_scorecard(decks: list[ResolvedDeck], goal: dict, *, bracket: int, combos=(),
                   games: int = DEFAULT_GAMES, turns: int = DEFAULT_TURN_CAP, seed: int = 1,
-                  disruption: bool = True, confirm_games: int = CONFIRM_GAMES) -> dict:
+                  disruption: bool = True, confirm_games: int = CONFIRM_GAMES,
+                  roles: dict | None = None) -> dict:
     """Score one deck, or judge a candidate (second) against the best (first)."""
     round_ = target_round(goal, bracket)
     if round_ > turns:
@@ -255,7 +264,8 @@ def run_scorecard(decks: list[ResolvedDeck], goal: dict, *, bracket: int, combos
                 "weaknesses": weaknesses(s), "card_impact": impact}
 
     before_deck, after_deck = decks
-    gate = floors(before_deck, after_deck, bracket, combos)
+    gate = floors(before_deck, after_deck, bracket, combos,
+                  roles=load_roles(roles) if roles is not None else None)
     illegal = legality(before_deck, after_deck)
     if illegal:
         gate = {"ok": False, "rejected": illegal + gate["rejected"], "warnings": gate["warnings"]}

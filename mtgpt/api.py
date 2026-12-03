@@ -18,6 +18,7 @@ from .classify import classify, classify_deck
 from .deckparse import parse
 from .errors import DeckStructureError, SourceUnavailable, UnresolvedCards
 from .goal import GoalError
+from .roles import RolesError, count_roles, load_roles
 from .goldfish.engine import (
     DEFAULT_TURN_CAP, GameState, IllegalAction, apply, available_mana, from_dict,
     legal_actions, new_game, prepare, to_dict,
@@ -136,6 +137,8 @@ def error_payload(exc: Exception) -> dict:
         payload["names"] = list(exc.names)
     if isinstance(exc, SourceUnavailable):
         payload["source"] = exc.source
+    if isinstance(exc, RolesError):
+        payload["field"] = exc.field
     if isinstance(exc, GoalError):
         payload["field"] = exc.field
         payload["values"] = list(exc.values)
@@ -1011,6 +1014,7 @@ def scorecard(
     seed: int = 1,
     disruption: bool = True,
     client: ScryfallClient | None = None,
+    roles: dict | None = None,
 ) -> dict:
     """The tuning scorecard for one deck, or a verdict on a candidate against
     the best version (texts = [best, candidate])."""
@@ -1019,7 +1023,7 @@ def scorecard(
     scry = _client(client)
     decks = [_resolved(t, scry) for t in texts]
     result = run_scorecard(decks, goal, bracket=bracket, combos=combos or (), games=games,
-                           turns=turns, seed=seed, disruption=disruption)
+                           turns=turns, seed=seed, disruption=disruption, roles=roles)
     result["warnings"] = _violations(validate(decks[-1]))
     return result
 
@@ -1211,3 +1215,32 @@ def render_report(report: dict) -> str:
 
     lines.append("")
     return "\n".join(lines)
+
+
+def project_roles(root, slug: str, version: str | None = None, *,
+                  client: ScryfallClient | None = None) -> dict:
+    """The role table for a project's version (default: its best): each role's
+    count against its target, untagged nonland cards, and tagged cards no
+    longer in the deck. Reads `<root>/<slug>/roles.json`."""
+    import json
+    from pathlib import Path
+
+    from . import projects
+
+    project = projects.load(root, slug)
+    version = version or project.get("best") or projects.versions(root, slug)[-1]
+    path = Path(root) / slug / "roles.json"
+    if not path.exists():
+        raise RolesError(str(path), "no roles file yet: write one before counting roles")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RolesError(str(path), f"is not valid JSON: {exc}") from exc
+    roles = load_roles(data)
+    text = (Path(root) / slug / f"{version}.txt").read_text(encoding="utf-8")
+    report = count_roles(_resolved(text, client), roles)
+    return {"slug": slug, "version": version,
+            "roles": [{"role": rc.role.name, "target": list(rc.role.target), "count": rc.count,
+                       "status": rc.status, "standard": rc.role.standard, "why": rc.role.why,
+                       "cards": list(rc.cards)} for rc in report["roles"]],
+            "untagged": report["untagged"], "missing": report["missing"]}
