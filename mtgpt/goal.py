@@ -25,7 +25,7 @@ TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
     "self_etb", "self_dies", "creature_sacrificed", "noncreature_cast",
-    "combat_damage",
+    "combat_damage", "combat_connect",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -75,7 +75,9 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "exile_self")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
-                     "grants_islandwalk", "unblockable_one")
+                     "grants_islandwalk", "unblockable_one",
+                     "grants_flying", "grants_menace", "grants_trample", "grants_deathtouch",
+                     "grants_double_strike")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
 #: and buries the board; Bringer of the Last Gift does the same, sparing itself.
 #: Neither returns the creatures it buries.
@@ -245,6 +247,15 @@ class EngineSpec:
     islands_everywhere: bool = False
     #: One creature of this type can't be blocked each turn (Merfolk Sovereign).
     unblockable_one: str = ""
+    #: Combat keywords this permanent grants, naming who gets them: "creature"
+    #: (all your creatures), "artifact" (artifact creatures, animated Treasures
+    #: included) or a creature type ("Assassin"). Skorpekh Lord: menace for
+    #: "artifact"; Primary Unimatrix Adjunct: double strike for "artifact".
+    grants_flying: str = ""
+    grants_menace: str = ""
+    grants_trample: str = ""
+    grants_deathtouch: str = ""
+    grants_double_strike: str = ""
     #: The tokens this card makes have flying (Talrand's Drakes).
     token_flying: bool = False
     #: On resolution, create a token copy of your best creature (Cackling

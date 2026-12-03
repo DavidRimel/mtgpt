@@ -164,6 +164,12 @@ class SimEffect:
     #: Evasion keywords, for a goal with opponents' blockers.
     flying: bool = False
     islandwalk: bool = False
+    menace: bool = False
+    trample: bool = False
+    deathtouch: bool = False
+    first_strike: bool = False
+    #: The creature's own double strike (Knuckles); `double_strike` is a team spell.
+    double_striker: bool = False
     #: Creatures you control gain double strike this turn (Akroma's Will).
     double_strike: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
@@ -366,6 +372,11 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         haste=is_creature and "Haste" in card.keywords,
         flying=is_creature and "Flying" in card.keywords,
         islandwalk=is_creature and "Islandwalk" in card.keywords,
+        menace=is_creature and "Menace" in card.keywords,
+        trample=is_creature and "Trample" in card.keywords,
+        deathtouch=is_creature and "Deathtouch" in card.keywords,
+        first_strike=is_creature and "First strike" in card.keywords,
+        double_striker=is_creature and "Double strike" in card.keywords,
         double_strike=is_spell and bool(_TEAM_DOUBLE_STRIKE.search(text)),
         **extra,
     )

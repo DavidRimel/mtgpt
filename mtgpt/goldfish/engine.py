@@ -340,6 +340,9 @@ def _overridden(info: CardInfo, spec) -> CardInfo:
                                           mana=spec.mana, mana_colors=spec.mana_colors,
                                           extra_turns=e.extra_turns, haste=e.haste,
                                           flying=e.flying, islandwalk=e.islandwalk,
+                                          menace=e.menace, trample=e.trample,
+                                          deathtouch=e.deathtouch, first_strike=e.first_strike,
+                                          double_striker=e.double_striker,
                                           draw_once=spec.draw_once, mana_once=spec.mana_once,
                                           treasure_once=spec.treasure_once,
                                           shuffle_self=e.shuffle_self))
@@ -1606,49 +1609,178 @@ def _treasure_attack(s: GameState, army: int) -> float:
 
 
 def _combat_once(s: GameState) -> list[Permanent] | None:
-    """Unblocked combat. An `attack` trigger fires once per combat, not once
-    per attacking creature. Returns the attackers; None if nothing attacked."""
-    attackers = [p for p in s.battlefield if p.is_creature
-                 and (p.entered < s.turn_index or _has_haste(s, p))]
+    """One combat. An `attack` trigger fires once per combat, not once per
+    attacking creature; `combat_connect` fires once if anything connects.
+    Returns the attacking creatures; None if nothing attacked."""
+    eligible = [p for p in s.battlefield if p.is_creature
+                and (p.entered < s.turn_index or _has_haste(s, p))]
     army = s.army + s.army_spent if _animator_power(s) else 0
-    blocked: set[int] = set()
-    walking: set[int] = set()
-    dying: list[Permanent] = []
-    if s.goal.blockers and attackers:
-        attackers, blocked, walking, dying = _declare_attacks(s, attackers)
-    if not attackers and not army:
+    units = _strikers(s, eligible, army)
+    if s.goal.blockers and units:
+        units, outcome = _declare_attacks(s, units)
+    else:
+        outcome = [(_unblocked_damage(u), False) for u in units]
+    attackers = [u.perm for u in units if u.perm is not None]
+    if not units:
         return None
     _fire(s, "attack")
     damage = 0.0
     hits = []
-    for perm in attackers:
-        if id(perm) in blocked:
+    connected = 0
+    dying = []
+    army_dying = 0
+    for unit, (dealt, dies) in zip(units, outcome):
+        damage += dealt
+        if dealt > 0:
+            connected += 1
+        if unit.perm is None:
+            army_dying += dies
             continue
-        hit = _attack_power(s, perm)
-        if id(perm) in walking:
-            s.island_damage += hit
-        damage += hit
-        if perm.card is not None and s.cards[perm.card].is_commander:
-            s.commander_damage += hit
-        if hit > 0:
-            hits.append(perm)
-    damage += army * _treasure_attack(s, army)
-    if s.double_strike:
-        s.commander_damage += sum(_attack_power(s, p) for p in attackers
-                                  if p.card is not None and s.cards[p.card].is_commander)
-        damage *= 2
+        if dies:
+            dying.append(unit.perm)
+        if unit.walking:
+            s.island_damage += dealt
+        if unit.perm.card is not None and s.cards[unit.perm.card].is_commander:
+            s.commander_damage += dealt
+        if dealt > 0:
+            hits.append(unit.perm)
     s.opponent_life_lost += damage
     s.log.append(f"T{s.turn}: attack for {damage:g}")
     # Opponents at 0 lose before combat-damage triggers resolve.
     if win_label(s) is None:
         for perm in hits:
             _fire(s, "combat_damage", subject=perm)
+        if connected:
+            _fire(s, "combat_connect")
     if dying:
         s.log.append(f"T{s.turn}: {len(dying)} attacker(s) die to blockers")
         _kill(s, dying)
+    if army_dying:
+        _army_dies(s, army_dying)
     if s.combat_treasures:
-        _make_treasures(s, len(attackers) + army)
+        _make_treasures(s, connected)
     return attackers
+
+
+@dataclass
+class _Striker:
+    """One attacker: a creature, or an animated Treasure (perm None)."""
+    perm: Permanent | None
+    power: float
+    evasive: bool = False
+    walking: bool = False
+    menace: bool = False
+    trample: bool = False
+    deathtouch: bool = False
+    first_strike: bool = False
+    double: bool = False
+
+
+def _grant_reaches(s: GameState, perm: Permanent | None, scope: str) -> bool:
+    """Does a grant to `scope` reach this creature? An animated Treasure (perm
+    None) is a Construct Assassin artifact creature."""
+    if not scope:
+        return False
+    if scope == "creature":
+        return True
+    if perm is None:
+        return scope in ("artifact", "Assassin", "Construct")
+    if scope == "artifact":
+        face = _face(perm)
+        return face is not None and "Artifact" in s.cards[face].type_line
+    return _has_type(s, perm, scope)
+
+
+def _strikers(s: GameState, creatures: list[Permanent], army: int) -> list[_Striker]:
+    board = [spec for _, spec in _board_specs(s)]
+
+    def granted(perm, key):
+        return any(_grant_reaches(s, perm, getattr(spec, key)) for spec in board)
+
+    units = []
+    for perm in creatures:
+        effect = s.cards[_face(perm)].effect if _face(perm) is not None else None
+        kind = _evasion(s, perm) if s.goal.blockers else None
+        units.append(_Striker(
+            perm, _attack_power(s, perm),
+            evasive=kind == "unblockable" or granted(perm, "grants_flying"),
+            walking=kind == "island",
+            menace=bool(effect and effect.menace) or granted(perm, "grants_menace"),
+            trample=bool(effect and effect.trample) or granted(perm, "grants_trample"),
+            deathtouch=bool(effect and effect.deathtouch) or granted(perm, "grants_deathtouch"),
+            first_strike=bool(effect and effect.first_strike),
+            double=s.double_strike or bool(effect and effect.double_striker)
+            or granted(perm, "grants_double_strike")))
+    if army:
+        power = _treasure_attack(s, army)
+        flies = (granted(None, "grants_flying")
+                 or any(spec.team_flying or spec.team_unblockable for spec in board)
+                 or any(spec.unblockable_power and power <= spec.unblockable_power
+                        for spec in board))
+        treasure = _Striker(None, power, evasive=flies,
+                            menace=granted(None, "grants_menace"),
+                            trample=granted(None, "grants_trample"),
+                            deathtouch=granted(None, "grants_deathtouch"),
+                            double=s.double_strike or granted(None, "grants_double_strike"))
+        units.extend(replace(treasure) for _ in range(army))
+    return units
+
+
+def _unblocked_damage(u: _Striker) -> float:
+    return u.power * (2 if u.double else 1)
+
+
+def _blocked(u: _Striker, n: int, power: int) -> tuple[float, bool]:
+    """(damage to the player, dies) for `u` blocked by `n` blockers of `power`
+    (their toughness taken as their power)."""
+    lethal_each = 1 if u.deathtouch else power
+    kills_first = (u.first_strike or u.double) and u.power >= lethal_each * n
+    dies = power * n >= u.power and not kills_first
+    if not u.trample:
+        return 0.0, dies
+    first = max(0.0, u.power - lethal_each * n)
+    if not u.double:
+        return first, dies
+    # The first-strike hit kills what it can; the regular hit then tramples over the rest.
+    second = u.power if kills_first else max(0.0, u.power - lethal_each * n)
+    return first + second, dies
+
+
+def _assign_blocks(units: list[_Striker], count: int, power: int) -> dict[int, int]:
+    """Opponents spend their blockers where each one stops the most damage
+    (biggest attacker first on a tie). Returns {unit index: blockers on it}."""
+    blocks: dict[int, int] = {}
+    order = []
+    for i, u in enumerate(units):
+        if u.evasive or u.walking:
+            continue
+        need = 2 if u.menace else 1
+        stopped = _unblocked_damage(u) - _blocked(u, need, power)[0]
+        if stopped > 0:
+            order.append((-stopped / need, -u.power, i, need))
+    left = count
+    for _, _, i, need in sorted(order):
+        if need <= left:
+            blocks[i] = need
+            left -= need
+    return blocks
+
+
+def _outcome(units: list[_Striker], count: int, power: int) -> list[tuple[float, bool]]:
+    blocks = _assign_blocks(units, count, power)
+    return [_blocked(u, blocks[i], power) if i in blocks else (_unblocked_damage(u), False)
+            for i, u in enumerate(units)]
+
+
+def _army_dies(s: GameState, n: int) -> None:
+    """Animated Treasures killed in combat die as creatures."""
+    held = min(n, s.army)
+    s.army -= held
+    s.army_spent = max(0, s.army_spent - (n - held))
+    s.treasures -= held
+    s.log.append(f"T{s.turn}: {n} animated Treasure(s) die to blockers")
+    for _ in range(held):
+        _fire(s, "creature_dies")
 
 
 #: The blue opponent islandwalk gets through without Harbinger of the Seas.
@@ -1682,35 +1814,33 @@ def _evasion(s: GameState, perm: Permanent) -> str | None:
     return None
 
 
-def _declare_attacks(s: GameState, eligible: list[Permanent]):
-    """Choose attackers against the opponents' blockers. Evasive creatures
-    always swing. Opponents block the biggest ground attackers; a ground
-    creature the blockers would kill stays home unless the swing wins or the
-    blockers are used up by creatures that survive them. Returns (attackers,
-    ids blocked, ids islandwalking, blocked attackers that die)."""
+def _declare_attacks(s: GameState, units: list[_Striker]):
+    """Choose attackers against the opponents' blockers. Evasive attackers
+    always swing, and so does anything that survives a block. The rest go too
+    when that wins, or when the damage they add is at least the power they
+    lose to blocks. Merfolk Sovereign makes one ground creature of its type
+    unblockable. Returns (attackers, [(damage, dies)] per attacker)."""
     count, power = _blockers_now(s)
-    kinds = {id(p): _evasion(s, p) for p in eligible}
-    ground = sorted((p for p in eligible if kinds[id(p)] is None),
-                    key=lambda p: -_attack_power(s, p))
     for _, spec in _board_specs(s):
         if spec.unblockable_one:
-            pick = next((p for p in ground if _has_type(s, p, spec.unblockable_one)), None)
+            pick = max((u for u in units if not u.evasive and not u.walking and u.perm is not None
+                        and _has_type(s, u.perm, spec.unblockable_one)),
+                       key=lambda u: u.power, default=None)
             if pick is not None:
-                ground.remove(pick)
-                kinds[id(pick)] = "unblockable"
-    evasive = [p for p in eligible if kinds[id(p)] is not None]
-    walking = {id(p) for p in evasive if kinds[id(p)] == "island"}
+                pick.evasive = True
     if not count:
-        return evasive + ground, set(), walking, []
-    strong = [p for p in ground if _attack_power(s, p) > power]
-    through = sum(_attack_power(s, p) for p in evasive + ground[count:])
-    if len(strong) >= count or s.opponent_life_lost + through >= 40 * OPPONENTS:
-        sent = ground
-    else:
-        sent = strong
-    blocked = sent[:count]
-    dying = [p for p in blocked if _attack_power(s, p) <= power]
-    return evasive + sent, {id(p) for p in blocked}, walking, dying
+        return units, [(_unblocked_damage(u), False) for u in units]
+    every = _outcome(units, count, power)
+    need = {id(u): 2 if u.menace else 1 for u in units}
+    safe = [u for u in units if u.evasive or u.walking or not _blocked(u, need[id(u)], power)[1]]
+    some = _outcome(safe, count, power)
+    dealt_every = sum(d for d, _ in every)
+    dealt_some = sum(d for d, _ in some)
+    lost = sum(u.power for u, (_, dies) in zip(units, every) if dies)
+    if (s.opponent_life_lost + dealt_every >= 40 * OPPONENTS
+            or dealt_every - dealt_some >= lost):
+        return units, every
+    return safe, some
 
 
 def _late_reason(s: GameState) -> str:

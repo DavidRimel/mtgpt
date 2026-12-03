@@ -163,6 +163,19 @@ it recovers from disruption (`disruption`).
    `unblockable_power` (Tetsuko: 1), `grants_islandwalk` (a type; Lord of
    Atlantis), `unblockable_one` (a type; Merfolk Sovereign), `token_flying`
    (Talrand). Flying and islandwalk keywords are read from the card.
+   Animated Treasures are blocked like any attacker (3/3 Construct Assassin
+   artifact creatures). Opponents spend each blocker where it stops the most
+   damage; the pilot sends everything when that wins or when the extra damage
+   is at least the power lost to blocks, otherwise only what survives a block.
+   Menace, Trample, Deathtouch, First strike and Double strike keywords are read
+   from the card; `grants_flying`, `grants_menace`, `grants_trample`,
+   `grants_deathtouch`, `grants_double_strike` grant them, naming who gets them:
+   `"creature"`, `"artifact"` (animated Treasures included) or a creature type
+   (`"Assassin"` reaches Treasures). Menace needs two blockers; trample carries
+   the excess over blockers' toughness (their power; 1 each with deathtouch);
+   double strike hits twice and its first-strike hit kills blockers it can.
+   `on: "combat_connect"` fires once per combat in which anything connects
+   ("whenever one or more creatures you control deal combat damage to a player").
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast

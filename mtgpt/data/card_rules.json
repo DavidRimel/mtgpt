@@ -45,6 +45,11 @@
       "note": "held protection, wipe-proof; cast for team double strike when that wins the round",
       "reviewed": "2026-10-16"
     },
+    "Alchemist's Talent": {
+      "status": "parsed",
+      "note": "2 tapped Treasures on entry; class levels not modeled",
+      "reviewed": "2026-12-02"
+    },
     "All Is Dust": {
       "status": "parsed",
       "note": "sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -155,6 +160,14 @@
         "also_on": "attack",
         "draw": 1,
         "damage": 3
+      }
+    },
+    "Arno Dorian": {
+      "status": "override",
+      "note": "+2 power to other Assassins = animated Treasures; disguise not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "treasure_anthem": 2
       }
     },
     "Assassin's Trophy": {
@@ -349,6 +362,11 @@
       "status": "parsed",
       "note": "protection that survives a wipe (indestructible mode)",
       "reviewed": "2026-10-01"
+    },
+    "Boros Signet": {
+      "status": "parsed",
+      "note": "net one of R/W per turn",
+      "reviewed": "2026-12-02"
     },
     "Brass's Bounty": {
       "status": "parsed",
@@ -569,6 +587,11 @@
       "note": "sweeper held",
       "reviewed": "2026-10-01"
     },
+    "Cyberman Patrol": {
+      "status": "ignored",
+      "note": "sim gap: afflict 3 on artifact creatures (animated Treasures lose blocked opponents 3 life each) not modeled; body only",
+      "reviewed": "2026-12-02"
+    },
     "Cyclonic Rift": {
       "status": "parsed",
       "note": "removal/sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -771,6 +794,15 @@
       "note": "creature tutor onto the battlefield; the sacrifice and its MV limit are not modeled",
       "reviewed": "2026-10-02"
     },
+    "Elspeth, Storm Slayer": {
+      "status": "override",
+      "note": "token doubler; 0 ability each turn gives the team flying (modeled as static); +1 soldiers and -3 removal not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "token_double": true,
+        "team_flying": true
+      }
+    },
     "Elves of Deep Shadow": {
       "status": "parsed",
       "note": "dork, B",
@@ -864,10 +896,26 @@
         "sac_outlet": true
       }
     },
+    "Exalted Sunborn": {
+      "status": "override",
+      "note": "token doubler on a flying lifelink body; warp not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "token_double": true
+      }
+    },
     "Expropriate": {
       "status": "parsed",
       "note": "1 extra turn (optimistic: assumes one 'time' vote); 'money' votes have no goldfish effect",
       "reviewed": "2026-10-01"
+    },
+    "Extraction Integrant": {
+      "status": "override",
+      "note": "artifact creatures have menace; the -1/-1 to blockers not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_menace": "artifact"
+      }
     },
     "Extraplanar Lens": {
       "status": "override",
@@ -1046,6 +1094,14 @@
         "sac_damage": 1
       }
     },
+    "Goblin War Drums": {
+      "status": "override",
+      "note": "creatures you control have menace",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_menace": "creature"
+      }
+    },
     "God-Eternal Bontu": {
       "status": "ignored",
       "note": "sac permanents to draw; not modeled",
@@ -1119,10 +1175,10 @@
     },
     "Grim Hireling": {
       "status": "override",
-      "note": "two Treasures when creatures connect (each attack in a goldfish); -X/-X from Treasures as a removal engine",
-      "reviewed": "2026-10-16",
+      "note": "two Treasures once per combat when creatures connect; -X/-X from Treasures as a removal engine",
+      "reviewed": "2026-12-02",
       "rule": {
-        "on": "attack",
+        "on": "combat_connect",
         "treasure": 2,
         "removal_engine": true
       }
@@ -1181,6 +1237,11 @@
       "status": "parsed",
       "note": "graveyard hate; held per parser",
       "reviewed": "2026-10-01"
+    },
+    "Hell to Pay": {
+      "status": "parsed",
+      "note": "held removal; excess-damage tapped Treasures not modeled",
+      "reviewed": "2026-12-02"
     },
     "Hellkite Charger": {
       "status": "override",
@@ -1310,10 +1371,32 @@
       "note": "held spot removal",
       "reviewed": "2026-10-25"
     },
+    "Inkshield": {
+      "status": "ignored",
+      "note": "fog against opponents' attacks; nothing in a goldfish",
+      "reviewed": "2026-12-02"
+    },
+    "Inspired Tinkering": {
+      "status": "override",
+      "note": "3 Treasures; exile-top-3 playable until next turn approximated as draw 3",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "treasure_once": 3,
+        "draw_once": 3
+      }
+    },
     "Insurrection": {
       "status": "ignored",
       "note": "steals opponents' creatures; nothing to steal in a goldfish (the goal can still count casting it as a win)",
       "reviewed": "2026-10-01"
+    },
+    "Interceptor, Shadow's Hound": {
+      "status": "override",
+      "note": "Assassins (animated Treasures) have menace; graveyard return not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_menace": "Assassin"
+      }
     },
     "Into the Roil": {
       "status": "parsed",
@@ -1335,6 +1418,14 @@
       "rule": {
         "copy_token": true,
         "copy_nonlegendary": true
+      }
+    },
+    "Iroas, God of Victory": {
+      "status": "override",
+      "note": "team menace; damage prevention to attackers not modeled; never a creature here",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_menace": "creature"
       }
     },
     "Ivy Lane Denizen": {
@@ -1440,6 +1531,15 @@
         "draw": 1
       }
     },
+    "Knuckles the Echidna": {
+      "status": "override",
+      "note": "Treasure once per combat that connects; double strike, trample, haste from keywords; 30-artifact alt win ignored",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "combat_connect",
+        "treasure": 1
+      }
+    },
     "Kogla, the Titan Ape": {
       "status": "override",
       "note": "body only: fight/artifact removal hits opponents; its indestructible needs a Human, so it does not guard Henzie",
@@ -1450,6 +1550,15 @@
       "status": "ignored",
       "note": "taxes opponents' targeting; no goldfish effect",
       "reviewed": "2026-11-19"
+    },
+    "Krang, Utrom Warlord": {
+      "status": "override",
+      "note": "other artifact creatures (animated Treasures) gain flying and trample; own keywords read from the card",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_flying": "artifact",
+        "grants_trample": "artifact"
+      }
     },
     "Levitation": {
       "status": "override",
@@ -1487,6 +1596,14 @@
       "note": "dork, G",
       "reviewed": "2026-10-01"
     },
+    "Locutus, the One Who Speaks": {
+      "status": "override",
+      "note": "+1 to artifact creatures = animated Treasures; channel removal not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "treasure_anthem": 1
+      }
+    },
     "Lord of Atlantis": {
       "status": "override",
       "note": "Merfolk lord +1 and islandwalk to other Merfolk",
@@ -1496,6 +1613,11 @@
         "anthem_type": "Merfolk",
         "grants_islandwalk": "Merfolk"
       }
+    },
+    "Losheel, Clockwork Scholar": {
+      "status": "ignored",
+      "note": "sim gap: preventing combat damage to attacking artifact creatures (blocked Treasures survive) and the draw are not modeled",
+      "reviewed": "2026-12-02"
     },
     "Lotho, Corrupt Shirriff": {
       "status": "override",
@@ -1556,9 +1678,11 @@
     },
     "Mari, the Killing Quill": {
       "status": "override",
-      "note": "draw+2 Treasures need hit counters from opponents' creatures dying: none in a goldfish; deathtouch irrelevant",
-      "reviewed": "2026-10-16",
-      "rule": {}
+      "note": "Assassins (animated Treasures) have deathtouch; Mercenaries/Rogues not covered; hit-counter draw+Treasures need opposing creatures to die: not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_deathtouch": "Assassin"
+      }
     },
     "Marionette Apprentice": {
       "status": "override",
@@ -1606,6 +1730,11 @@
         "on": "treasure_sacrificed",
         "damage": 1
       }
+    },
+    "Maze of Ith": {
+      "status": "ignored",
+      "note": "colorless utility land that makes no mana; only stops an opponent's attacker",
+      "reviewed": "2026-12-02"
     },
     "Mental Misstep": {
       "status": "parsed",
@@ -1813,10 +1942,10 @@
     },
     "Olivia, Opulent Outlaw": {
       "status": "override",
-      "note": "Treasure when outlaws connect (animated Treasures are Assassins); pump ability unmodeled",
-      "reviewed": "2026-10-16",
+      "note": "Treasure when outlaws connect (animated Treasures are Assassins), once per combat; flying from keywords; pump ability unmodeled",
+      "reviewed": "2026-12-02",
       "rule": {
-        "on": "attack",
+        "on": "combat_connect",
         "treasure": 1
       }
     },
@@ -1854,6 +1983,11 @@
       "status": "parsed",
       "note": "flying dork, any color",
       "reviewed": "2026-10-25"
+    },
+    "Orzhov Signet": {
+      "status": "parsed",
+      "note": "net one of W/B per turn",
+      "reviewed": "2026-12-02"
     },
     "Pact of Negation": {
       "status": "parsed",
@@ -1912,6 +2046,11 @@
         "reanimate": 1
       }
     },
+    "Pirate's Pillage": {
+      "status": "parsed",
+      "note": "draw 2 + 2 Treasures; discard cost not modeled",
+      "reviewed": "2026-12-02"
+    },
     "Pitiless Plunderer": {
       "status": "override",
       "note": "Treasure per other creature death (animated Treasures included)",
@@ -1969,6 +2108,14 @@
       "note": "removal body",
       "reviewed": "2026-10-25"
     },
+    "Primary Unimatrix Adjunct": {
+      "status": "override",
+      "note": "artifact creatures (animated Treasures, itself) have double strike",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "grants_double_strike": "artifact"
+      }
+    },
     "Primeval Herald": {
       "status": "override",
       "note": "ETB and attack: basic land tapped (attack fires once per combat)",
@@ -1981,10 +2128,10 @@
     },
     "Professional Face-Breaker": {
       "status": "override",
-      "note": "Treasure on combat damage (unblocked goldfish: each attack); impulse-draw unmodeled",
-      "reviewed": "2026-10-16",
+      "note": "Treasure once per combat when creatures connect; menace from keywords; Treasure-to-impulse not modeled",
+      "reviewed": "2026-12-02",
       "rule": {
-        "on": "attack",
+        "on": "combat_connect",
         "treasure": 1
       }
     },
@@ -2052,6 +2199,14 @@
         "reanimate": 1
       }
     },
+    "Reckless Endeavor": {
+      "status": "override",
+      "note": "expected higher of 2d12 as Treasures (~8); sim gap: the lower roll as damage to each creature (kills Vihaan most rolls) is not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "treasure_once": 8
+      }
+    },
     "Reckless Fireweaver": {
       "status": "override",
       "note": "1 to each opponent per artifact entering (every Treasure)",
@@ -2069,6 +2224,21 @@
         "on": "combat_damage",
         "draw": 1,
         "may": true
+      }
+    },
+    "Redirect Lightning": {
+      "status": "ignored",
+      "note": "redirects an opponent's spell; nothing in a goldfish",
+      "reviewed": "2026-12-02"
+    },
+    "Rev, Tithe Extractor": {
+      "status": "override",
+      "note": "Treasure + exiled card to cast, once per combat that connects; attack deathtouch grant not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "combat_connect",
+        "treasure": 1,
+        "draw": 1
       }
     },
     "Revel in Riches": {
@@ -2195,6 +2365,11 @@
         "land_types": "forest"
       }
     },
+    "Seize the Spoils": {
+      "status": "parsed",
+      "note": "draw 2 + Treasure; discard cost not modeled",
+      "reviewed": "2026-12-02"
+    },
     "Seize the Spotlight": {
       "status": "override",
       "note": "estimate two opponents choose fortune (card + Treasure each); fame steals unmodeled",
@@ -2264,6 +2439,15 @@
       "note": "MDFC: removal held in hand, or a U land",
       "reviewed": "2026-10-01"
     },
+    "Skorpekh Lord": {
+      "status": "override",
+      "note": "other artifact creatures (animated Treasures) +1/+0 and menace; own menace from keywords; unearth not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "treasure_anthem": 1,
+        "grants_menace": "artifact"
+      }
+    },
     "Skullclamp": {
       "status": "override",
       "note": "clamp an animated Treasure post-combat and spend it: est. one clamp (draw 2) per combat; equip 1 paid on cast",
@@ -2272,6 +2456,15 @@
         "on": "attack",
         "draw": 2,
         "equip": 1
+      }
+    },
+    "Smaug the Magnificent": {
+      "status": "override",
+      "note": "Treasure each upkeep; flying haste from keywords; attack trigger (damage = Treasures) not modeled — not combat damage",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1
       }
     },
     "Smothering Tithe": {
@@ -2349,6 +2542,15 @@
       "status": "parsed",
       "note": "islandwalk body; Merfolk/Wizard cost reduction unmodeled",
       "reviewed": "2026-11-19"
+    },
+    "Strike It Rich": {
+      "status": "override",
+      "note": "Treasure, flashback {2}{R} for another",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "treasure_once": 1,
+        "flashback": "{2}{R}"
+      }
     },
     "Sublime Epiphany": {
       "status": "parsed",
@@ -2583,6 +2785,11 @@
       "note": "combat draw; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Toxic Deluge": {
+      "status": "parsed",
+      "note": "held sweeper",
+      "reviewed": "2026-12-02"
+    },
     "Transcendent Message": {
       "status": "override",
       "note": "approx: X small; convoke unmodeled",
@@ -2633,6 +2840,11 @@
         "tokens": 1,
         "token_power": 6
       }
+    },
+    "Valakut Awakening // Valakut Stoneforge": {
+      "status": "parsed",
+      "note": "MDFC played as a red land; the hand-filter front is not modeled",
+      "reviewed": "2026-12-02"
     },
     "Vampiric Tutor": {
       "status": "parsed",
@@ -2729,6 +2941,11 @@
       "note": "edict for every player; squad copies not modeled",
       "reviewed": "2026-10-25"
     },
+    "Wear // Tear": {
+      "status": "parsed",
+      "note": "artifact/enchantment removal held for answers",
+      "reviewed": "2026-12-02"
+    },
     "Wickerbough Elder": {
       "status": "parsed",
       "note": "artifact/enchantment removal held",
@@ -2760,6 +2977,11 @@
       "rule": {
         "regrow": 4
       }
+    },
+    "Wishclaw Talisman": {
+      "status": "ignored",
+      "note": "sim gap: activated tutor that passes to an opponent; not modeled",
+      "reviewed": "2026-12-02"
     },
     "Wood Elves": {
       "status": "parsed",
