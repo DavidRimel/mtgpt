@@ -366,6 +366,14 @@
         "draw_once": 2
       }
     },
+    "Borg Cube": {
+      "status": "override",
+      "note": "cast in main 2 while Vihaan's Treasures are still creatures (affinity makes it cheap); station by tapping 4 animated 3/3s (vigilance leaves them untapped) -> 12+: artifact creatures have flying. Modeled as flying for artifact creatures at full cost 7 (no station delay, no affinity discount). ETB exile a creature not modeled as held",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "grants_flying": "artifact"
+      }
+    },
     "Boros Charm": {
       "status": "parsed",
       "note": "protection that survives a wipe (indestructible mode)",
