@@ -52,7 +52,8 @@ _DEFAULTS: dict[str, tuple[object, object]] = {
     "custom": (None, None),
 }
 _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disruption",
-                "opponent_win", "target_round", "blockers")
+                "opponent_win", "target_round", "blockers", "walled_from_turn",
+                "menace_evasive_until_turn")
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
@@ -372,6 +373,11 @@ class Goal:
     target_round: int | None = None
     #: Opponents' blockers by turn band, earliest first; empty means none.
     blockers: tuple[BlockerBand, ...] = ()
+    #: From this turn on, creatures without evasion are walled: they don't
+    #: attack (no damage, no attack or damage triggers). None turns it off.
+    walled_from_turn: int | None = 4
+    #: Menace counts as evasion against walling through this turn.
+    menace_evasive_until_turn: int = 6
 
     @cached_property
     def _engine_map(self) -> dict[str, EngineSpec]:
@@ -416,6 +422,15 @@ def load_goal(data, *, deck_names: Iterable[str], commander_mv: float = 0.0) -> 
             not isinstance(target_round, int) or isinstance(target_round, bool) or target_round < 1):
         raise GoalError("target_round", "must be a whole number of rounds, 1 or more", [target_round])
 
+    walled = data.get("walled_from_turn", 4)
+    if walled is not None and not _turn_number(walled):
+        raise GoalError("walled_from_turn", "must be a whole turn number, 1 or more, or null",
+                        [walled])
+    menace_until = data.get("menace_evasive_until_turn", 6)
+    if not _turn_number(menace_until):
+        raise GoalError("menace_evasive_until_turn", "must be a whole turn number, 1 or more",
+                        [menace_until])
+
     return Goal(
         archetype=archetype,
         commander_turn=turn,
@@ -426,7 +441,13 @@ def load_goal(data, *, deck_names: Iterable[str], commander_mv: float = 0.0) -> 
         opponent_win=_opponent_win(data["opponent_win"]) if "opponent_win" in data else None,
         target_round=target_round,
         blockers=_blockers(data["blockers"]) if "blockers" in data else (),
+        walled_from_turn=walled,
+        menace_evasive_until_turn=menace_until,
     )
+
+
+def _turn_number(value) -> bool:
+    return _whole(value) and value >= 1
 
 
 def condition_names(cond: Condition) -> tuple[str, ...]:

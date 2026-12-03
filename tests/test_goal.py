@@ -200,3 +200,22 @@ def test_a_single_card_slot_must_be_in_the_deck():
     with pytest.raises(GoalError):
         load_goal({"archetype": "custom", "thing": {"battlefield": ["Gone"]},
                    "win": {"opponent_life_lost": 1}}, deck_names=["A"])
+
+
+def test_walled_defaults():
+    g = load({"archetype": "go_wide"})
+    assert g.walled_from_turn == 4 and g.menace_evasive_until_turn == 6
+
+
+def test_walled_off_and_override():
+    g = load({"archetype": "go_wide", "walled_from_turn": None, "menace_evasive_until_turn": 5})
+    assert g.walled_from_turn is None and g.menace_evasive_until_turn == 5
+
+
+@pytest.mark.parametrize("field, value", [("walled_from_turn", 0), ("walled_from_turn", "4"),
+                                          ("menace_evasive_until_turn", True),
+                                          ("menace_evasive_until_turn", None)])
+def test_walled_rejects_bad_values(field, value):
+    with pytest.raises(GoalError) as e:
+        load({"archetype": "go_wide", field: value})
+    assert e.value.field == field
