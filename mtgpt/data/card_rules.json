@@ -642,6 +642,15 @@
       "note": "conditional mana not modeled; held as removal per parser",
       "reviewed": "2026-10-01"
     },
+    "Decadent Dragon // Expensive Taste": {
+      "status": "override",
+      "note": "Treasure each time it attacks; flying/trample from keywords; adventure side not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "attack",
+        "treasure": 1
+      }
+    },
     "Deepchannel Mentor": {
       "status": "override",
       "note": "blue creatures unblockable (whole army is blue)",
@@ -704,6 +713,11 @@
         "treasure": 3,
         "drain": 3
       }
+    },
+    "Despark": {
+      "status": "parsed",
+      "note": "held removal (mv 4+)",
+      "reviewed": "2026-12-02"
     },
     "Devoted Druid": {
       "status": "parsed",
@@ -944,6 +958,11 @@
       "note": "fetches a Swamp/Mountain-typed land tapped (finds shocks, duals, triomes)",
       "reviewed": "2026-10-25"
     },
+    "Fatal Push": {
+      "status": "parsed",
+      "note": "held removal (mv<=2, <=4 with revolt: Treasures make revolt easy)",
+      "reviewed": "2026-12-02"
+    },
     "Fated Infatuation": {
       "status": "override",
       "note": "UUU instant (3 Namor tokens); token copy (legendary: stays only with legend rule off)",
@@ -1064,6 +1083,11 @@
       "note": "top 5: permanents onto the battlefield, the rest into hand",
       "reviewed": "2026-10-01"
     },
+    "Get Lost": {
+      "status": "parsed",
+      "note": "held removal; opponent's Maps not modeled",
+      "reviewed": "2026-12-02"
+    },
     "Ghalta, Stampede Tyrant": {
       "status": "override",
       "note": "body only: putting creatures from hand onto the battlefield not modeled",
@@ -1087,12 +1111,28 @@
     },
     "Gleaming Splendor": {
       "status": "override",
-      "note": "Treasure per opponent's 2nd draw each turn; estimated 1 per round (conservative, like Monologue Tax)",
+      "note": "Treasure per opponent's 2nd draw each turn; estimated 1 per round; 3 on a wheel",
       "reviewed": "2026-12-02",
       "rule": {
         "on": "upkeep",
-        "treasure": 1
+        "treasure": 1,
+        "wheel_treasure": 3
       }
+    },
+    "Glóin, Dwarf Emissary": {
+      "status": "override",
+      "note": "Treasure on a historic spell once a turn (approximated as any spell); goad-for-Treasures ability not modeled",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "spell_cast",
+        "treasure": 1,
+        "once_per_turn": true
+      }
+    },
+    "Go for the Throat": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-12-02"
     },
     "Goblin Bombardment": {
       "status": "override",
@@ -1565,6 +1605,11 @@
       "reviewed": "2026-10-25",
       "rule": {}
     },
+    "Kolaghan's Command": {
+      "status": "parsed",
+      "note": "held removal; other modes not modeled",
+      "reviewed": "2026-12-02"
+    },
     "Kopala, Warden of Waves": {
       "status": "ignored",
       "note": "taxes opponents' targeting; no goldfish effect",
@@ -1634,9 +1679,15 @@
       }
     },
     "Losheel, Clockwork Scholar": {
-      "status": "ignored",
-      "note": "sim gap: preventing combat damage to attacking artifact creatures (blocked Treasures survive) and the draw are not modeled",
-      "reviewed": "2026-12-02"
+      "status": "override",
+      "note": "attacking artifact creatures (animated Treasures) take no combat damage: blocks never kill them; draw when an artifact creature enters, once a turn (approximated as any creature)",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "shields_attackers": "artifact",
+        "on": "creature_etb",
+        "draw": 1,
+        "once_per_turn": true
+      }
     },
     "Lotho, Corrupt Shirriff": {
       "status": "override",
@@ -1843,6 +1894,11 @@
         "on": "upkeep",
         "draw": 1
       }
+    },
+    "Mortify": {
+      "status": "parsed",
+      "note": "held removal (creature or enchantment)",
+      "reviewed": "2026-12-02"
     },
     "Mox Diamond": {
       "status": "parsed",
@@ -2179,11 +2235,12 @@
     },
     "Ragavan, Nimble Pilferer": {
       "status": "override",
-      "note": "Treasure on combat damage; exile-cast and dash unmodeled",
-      "reviewed": "2026-10-16",
+      "note": "Treasure when Ragavan itself connects; exile-cast and dash unmodeled",
+      "reviewed": "2026-12-02",
       "rule": {
-        "on": "attack",
-        "treasure": 1
+        "on": "combat_damage",
+        "treasure": 1,
+        "self_combat": true
       }
     },
     "Rain of Riches": {
@@ -2492,11 +2549,12 @@
     },
     "Smaug the Magnificent": {
       "status": "override",
-      "note": "Treasure each upkeep; flying haste from keywords; attack trigger (damage = Treasures) not modeled — not combat damage",
+      "note": "Treasure each upkeep; when it attacks, damage equal to Treasures you control to an opponent; flying haste from keywords",
       "reviewed": "2026-12-02",
       "rule": {
         "on": "upkeep",
-        "treasure": 1
+        "treasure": 1,
+        "attack_treasure_damage": true
       }
     },
     "Smothering Tithe": {
@@ -2507,6 +2565,18 @@
         "on": "upkeep",
         "treasure": 1,
         "also_on": "opponent_draw"
+      }
+    },
+    "Smuggler's Share": {
+      "status": "override",
+      "note": "per opponent who drew 2+: card + Treasure; estimated 1 of each per round; 3 and 3 on a wheel",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 1,
+        "draw": 1,
+        "wheel_treasure": 3,
+        "wheel_draw": 3
       }
     },
     "Snap": {
@@ -2703,6 +2773,15 @@
       "reviewed": "2026-10-16",
       "rule": {
         "treasure_anthem": 2
+      }
+    },
+    "Tempting Contract": {
+      "status": "override",
+      "note": "a Treasure for each opponent who takes one: opponents' choice, estimated 2 of 3 (not modelable)",
+      "reviewed": "2026-12-02",
+      "rule": {
+        "on": "upkeep",
+        "treasure": 2
       }
     },
     "Terminate": {

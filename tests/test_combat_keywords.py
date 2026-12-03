@@ -196,3 +196,48 @@ def test_grants_must_name_who_gets_them(field):
         load_goal({"archetype": "custom", "thing": "commander", "win": NEVER,
                    "engine": {"Grant Lord": {field: True}}},
                   deck_names=["Vihaan, Goldwaker", "Grant Lord"])
+
+
+# --- Sim gaps closed: Losheel, Smaug, Ragavan --------------------------------
+
+SHIELD = card("Shield Elephant", "Enchantment", "", mana_cost="{2}{W}", identity="W")
+DRAGON = card("Hoard Dragon", "Legendary Creature — Dragon", "", mana_cost="{2}{R}{R}", power=4.0,
+              identity="R", keywords=("Flying", "Haste"))
+MONKEY = card("Pilfer Monkey", "Legendary Creature — Monkey Pirate", "", mana_cost="{R}",
+              power=2.0, identity="R")
+
+
+def test_attackers_shielded_from_combat_damage_survive_any_block():
+    # Losheel: 3/3 Treasures into 3-power blockers would die, so they would stay home;
+    # shielded, they all swing and all survive.
+    s = apply(game(SHIELD, treasures=5, blockers=walls(1, power=3), on_board=["Shield Elephant"],
+                   engine={"Shield Elephant": {"shields_attackers": "artifact"}}), PASS)
+    assert s.opponent_life_lost == 2 * 3 + 2
+    assert s.treasures == 5
+
+
+def test_smaug_deals_damage_equal_to_treasures_when_it_attacks():
+    s = apply(game(DRAGON, treasures=4, on_board=["Hoard Dragon"],
+                   engine={"Hoard Dragon": {"attack_treasure_damage": True}}), PASS)
+    # Treasures 4 x 3 + Vihaan 2 + Dragon 4 + 4 Treasures held as it attacks.
+    assert s.opponent_life_lost == 4 * 3 + 2 + 4 + 4
+
+
+def test_a_self_combat_trigger_needs_that_creature_to_connect():
+    # One 1-power blocker takes the bigger monkey (3 power); Vihaan connects, the monkey does not.
+    big = card("Big Monkey", "Legendary Creature — Monkey Pirate", "", mana_cost="{R}",
+               power=3.0, identity="R")
+    s = game(big, on_board=["Big Monkey"],
+             blockers=[{"from_turn": 1, "count": [0, 0], "power": 1}],
+             engine={"Big Monkey": {"on": "combat_damage", "treasure": 1, "self_combat": True}})
+    s.blocker_rolls = {1: (1, 0, 0)}
+    s = apply(s, PASS)
+    assert s.opponent_life_lost == 2
+    assert s.treasures == 0
+
+
+def test_a_self_combat_trigger_fires_when_it_connects():
+    s = apply(game(MONKEY, treasures=0, on_board=["Pilfer Monkey"],
+                   engine={"Pilfer Monkey": {"on": "combat_damage", "treasure": 1,
+                                             "self_combat": True}}), PASS)
+    assert s.treasures == 1

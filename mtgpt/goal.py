@@ -60,7 +60,8 @@ _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "da
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
                     "min_power", "mill", "unblockable_power", "island_mana",
-                    "copy_counters", "legend_anthem", "waterbend", "waterbend_draw")
+                    "copy_counters", "legend_anthem", "waterbend", "waterbend_draw",
+                    "wheel_treasure", "wheel_draw")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -72,12 +73,12 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "team_unblockable", "islands_everywhere", "token_flying",
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
-                     "exile_self", "wheel")
+                     "exile_self", "wheel", "self_combat", "attack_treasure_damage")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "grants_islandwalk", "unblockable_one",
                      "grants_flying", "grants_menace", "grants_trample", "grants_deathtouch",
-                     "grants_double_strike")
+                     "grants_double_strike", "shields_attackers")
 #: What a mass reanimation does: Living Death returns the graveyard's creatures
 #: and buries the board; Bringer of the Last Gift does the same, sparing itself.
 #: Neither returns the creatures it buries.
@@ -293,6 +294,17 @@ class EngineSpec:
     #: Each player discards their hand and draws seven (Wheel of Fortune): fires
     #: `opponent_draw` once per card the opponents draw (21).
     wheel: bool = False
+    #: On each wheel, Treasures and cards this permanent gives (Smuggler's
+    #: Share: 3 and 3, one per opponent who drew two or more).
+    wheel_treasure: int = 0
+    wheel_draw: int = 0
+    #: A `combat_damage` trigger only for this creature's own damage (Ragavan).
+    self_combat: bool = False
+    #: When this creature attacks, it deals damage equal to your Treasures (Smaug).
+    attack_treasure_damage: bool = False
+    #: Prevent combat damage to your attacking creatures of this scope ("artifact":
+    #: Losheel), so blocks never kill them.
+    shields_attackers: str = ""
     #: Each Island you control taps for this much more blue (Extraplanar Lens
     #: imprinting an Island).
     island_mana: int = 0

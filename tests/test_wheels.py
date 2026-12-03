@@ -54,3 +54,22 @@ def test_the_wheel_waits_without_a_payoff_while_the_hand_is_full():
 def test_the_wheel_refills_a_small_hand_without_a_payoff():
     s = game(["Spin Wheel", "Filler 0"])
     assert {"cast": "Spin Wheel"} in legal_actions(s)
+
+
+SHARE = card("Share Thing", "Enchantment", "", mana_cost="{2}{W}", identity="W")
+
+
+def test_wheel_payoffs_pay_once_per_opponent():
+    # Smuggler's Share: a card and a Treasure for each opponent who drew two or more.
+    spells = [WHEEL, SHARE, *FILLER]
+    deck = ResolvedDeck(commanders=(BOSS,),
+                        cards=tuple((1, s) for s in spells) + ((99 - len(spells), PRISM),))
+    goal = {"archetype": "custom", "thing": "commander", "win": NEVER,
+            "engine": {"Spin Wheel": {"wheel": True},
+                       "Share Thing": {"on": "upkeep", "treasure": 1, "draw": 1,
+                                       "wheel_treasure": 3, "wheel_draw": 3}}}
+    s = rigged(source=deck, land="Prism Land", goal=goal, hand=["Spin Wheel"], lands_in_play=3,
+               on_board=["Share Thing"])
+    s = apply(s, {"cast": "Spin Wheel"})
+    assert s.treasures == 3
+    assert len(s.hand) == 7 + 3

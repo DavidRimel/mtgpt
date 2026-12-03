@@ -736,6 +736,9 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
         s.log.append(f"T{s.turn}: wheel {card.name}")
         for _ in range(OPPONENTS * 7):
             _fire(s, "opponent_draw")
+        for _, other in list(_board_specs(s)):
+            _make_treasures(s, other.wheel_treasure)
+            _draw(s, other.wheel_draw)
     if spec is not None and spec.clear_blockers and s.blocker_rolls.get(s.turn):
         rolls = s.blocker_rolls[s.turn]
         s.blocker_rolls[s.turn] = rolls[:1] + (0,) * (len(rolls) - 1)  # the blue opponent keeps theirs
@@ -1061,6 +1064,8 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
     for perm in watchers:
         spec = s.goal.engine_for(s.cards[_face(perm)].name)
         if spec is None or event not in (spec.on, spec.also_on):
+            continue
+        if spec.self_combat and event == "combat_damage" and subject is not perm:
             continue
         if spec.min_power and (subject is None or subject.power < spec.min_power):
             continue
@@ -1631,6 +1636,11 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
     if not units:
         return None
     _fire(s, "attack")
+    for perm in attackers:
+        spec = s.goal.engine_for(s.cards[_face(perm)].name) if _face(perm) is not None else None
+        if spec is not None and spec.attack_treasure_damage:
+            s.opponent_life_lost += s.treasures
+            s.log.append(f"T{s.turn}: {perm.name} deals {s.treasures} (Treasures)")
     damage = 0.0
     hits = []
     connected = 0
@@ -1681,6 +1691,7 @@ class _Striker:
     deathtouch: bool = False
     first_strike: bool = False
     double: bool = False
+    shielded: bool = False
 
 
 def _grant_reaches(s: GameState, perm: Permanent | None, scope: str) -> bool:
@@ -1717,7 +1728,8 @@ def _strikers(s: GameState, creatures: list[Permanent], army: int) -> list[_Stri
             deathtouch=bool(effect and effect.deathtouch) or granted(perm, "grants_deathtouch"),
             first_strike=bool(effect and effect.first_strike),
             double=s.double_strike or bool(effect and effect.double_striker)
-            or granted(perm, "grants_double_strike")))
+            or granted(perm, "grants_double_strike"),
+            shielded=granted(perm, "shields_attackers")))
     if army:
         power = _treasure_attack(s, army)
         flies = (granted(None, "grants_flying")
@@ -1728,7 +1740,8 @@ def _strikers(s: GameState, creatures: list[Permanent], army: int) -> list[_Stri
                             menace=granted(None, "grants_menace"),
                             trample=granted(None, "grants_trample"),
                             deathtouch=granted(None, "grants_deathtouch"),
-                            double=s.double_strike or granted(None, "grants_double_strike"))
+                            double=s.double_strike or granted(None, "grants_double_strike"),
+                            shielded=granted(None, "shields_attackers"))
         units.extend(replace(treasure) for _ in range(army))
     return units
 
@@ -1742,7 +1755,7 @@ def _blocked(u: _Striker, n: int, power: int) -> tuple[float, bool]:
     (their toughness taken as their power)."""
     lethal_each = 1 if u.deathtouch else power
     kills_first = (u.first_strike or u.double) and u.power >= lethal_each * n
-    dies = power * n >= u.power and not kills_first
+    dies = power * n >= u.power and not kills_first and not u.shielded
     if not u.trample:
         return 0.0, dies
     first = max(0.0, u.power - lethal_each * n)

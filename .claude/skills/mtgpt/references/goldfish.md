@@ -180,6 +180,11 @@ it recovers from disruption (`disruption`).
    `opponent_draw` 21 times; Smothering Tithe listens with `also_on:
    "opponent_draw"` (no one pays during a wheel). A wheel is cast only with an
    `opponent_draw` payoff out or two or fewer other cards in hand.
+   `wheel_treasure`/`wheel_draw` pay on each wheel (Smuggler's Share: 3 and 3).
+   `self_combat` limits a `combat_damage` trigger to the creature's own damage
+   (Ragavan). `attack_treasure_damage` deals damage equal to your Treasures when
+   that creature attacks (Smaug). `shields_attackers` (a scope, as for grants)
+   prevents combat damage to those attackers, so blocks never kill them (Losheel).
    A held answer spent on an opponent's win attempt counts as cast then: its
    cast triggers resolve, and the tokens they make can attack on your turn.
    `reanimated_haste` (Chainer) gives haste to creatures that enter not cast
