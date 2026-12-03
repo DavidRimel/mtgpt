@@ -168,3 +168,43 @@ def test_a_card_rule_can_mark_a_creature_unblockable():
     dealt, _ = swing(game(STALKER, turn=5, on_board=["Hidden Stalker"],
                           engine={"Hidden Stalker": {"unblockable": True}}))
     assert dealt == 1
+
+
+# --- Decisions respect the wall ---------------------------------------------------
+
+ASSAULT = card("Aggravated Assault", "Enchantment", "", mana_cost="{2}{U}", identity="U")
+BIG_FLYER = card("Big Flyer", "Creature — Dragon", "", mana_cost="{4}{U}", power=6.0,
+                 identity="U", keywords=("Flying",))
+TREASURE_ARMY = {"Treasure Boss": {"animate_treasures": 3},
+                 "Aggravated Assault": {"extra_combat": "{5}"}}
+
+
+def test_walled_treasures_are_priced_as_mana_not_attackers_when_buying_an_extra_combat():
+    # Five walled Treasures pay for one more swing of a 6-power flyer: worth
+    # it, since they could not attack next turn anyway (5 mana < 6 damage).
+    s = game(VIHAAN, ASSAULT, BIG_FLYER, turn=5, engine=TREASURE_ARMY,
+             on_board=["Treasure Boss", "Aggravated Assault", "Big Flyer"])
+    s.treasures = s.army = 5
+    dealt, s = swing(s)
+    assert dealt == 6 + 6
+    assert s.treasures == 0
+
+
+def test_the_same_swing_keeps_the_treasures_when_they_could_attack():
+    s = game(VIHAAN, ASSAULT, BIG_FLYER, turn=5, engine=TREASURE_ARMY,
+             extra={"walled_from_turn": None},
+             on_board=["Treasure Boss", "Aggravated Assault", "Big Flyer"])
+    s.treasures = s.army = 5
+    _, s = swing(s)
+    assert s.treasures == 5
+
+
+def test_no_extra_combat_tutor_for_a_walled_army():
+    from mtgpt.goldfish.policy import _multipliers
+    walled = game(VIHAAN, ASSAULT, turn=5, engine=TREASURE_ARMY, on_board=["Treasure Boss"])
+    walled.treasures = walled.army = 4
+    assert _multipliers(walled, {"Aggravated Assault"}) == []
+    open_table = game(VIHAAN, ASSAULT, turn=5, engine=TREASURE_ARMY, on_board=["Treasure Boss"],
+                      extra={"walled_from_turn": None})
+    open_table.treasures = open_table.army = 4
+    assert _multipliers(open_table, {"Aggravated Assault"}) == ["Aggravated Assault"]

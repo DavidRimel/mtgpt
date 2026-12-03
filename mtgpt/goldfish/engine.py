@@ -1655,7 +1655,10 @@ def _extra_combat_worth_it(s: GameState, source: tuple[str, int | None, int | No
         return False  # keep the answer's mana up
     gain = trial.opponent_life_lost - s.opponent_life_lost
     lost = max(0, s.treasures - trial.treasures)
-    return gain > lost * _treasure_attack(s, s.treasures)
+    # A Treasure that could swing next turn is worth its attack; a walled one
+    # only its mana.
+    each = _treasure_attack(s, s.treasures) if army_gets_through(s, s.turn + 1) else 1.0
+    return gain > lost * each
 
 
 def _treasure_attack(s: GameState, army: int) -> float:
@@ -1933,6 +1936,18 @@ def _pick_unblockable_one(s: GameState, units: list[_Striker]) -> None:
                        key=lambda u: u.power, default=None)
             if pick is not None:
                 pick.evasive = True
+
+
+def army_gets_through(s: GameState, turn: int) -> bool:
+    """Would the animated Treasure army get past a walled table on `turn`?"""
+    start = s.goal.walled_from_turn
+    if start is None or turn < start:
+        return True
+    units = _strikers(s, [], max(1, s.treasures))
+    if not units:
+        return False
+    u = units[0]
+    return u.evasive or (u.menace and turn <= s.goal.menace_evasive_until_turn)
 
 
 def _walled(s: GameState) -> bool:

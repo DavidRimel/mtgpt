@@ -17,7 +17,7 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, _alt_costs, answer_reserve, apply, available_mana, devotion_to_blue, find_card,
+from .engine import (GameState, _alt_costs, answer_reserve, army_gets_through, apply, available_mana, devotion_to_blue, find_card,
                      legal_actions, production, removal_engines, win_label)
 from .mana import parse_cost
 
@@ -279,7 +279,8 @@ def _multipliers(state: GameState, offered: set) -> list[str]:
     if any(b.treasure and b.on is not None for b in board):
         out += [n for n in names if spec_of(n).token_double or spec_of(n).treasure_extra]
     animated = any(b.animate_treasures for b in board)
-    if animated and state.treasures >= 3 and not any(b.extra_combat for b in board):
+    if (animated and state.treasures >= 3 and not any(b.extra_combat for b in board)
+            and army_gets_through(state, state.turn)):
         out += [n for n in names if spec_of(n).extra_combat]
     return out
 
