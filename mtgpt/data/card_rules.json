@@ -571,6 +571,14 @@
       "note": "counterspell held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
     },
+    "Cover of Darkness": {
+      "status": "override",
+      "note": "name Assassin: animated Treasures (Construct Assassins) have fear; modeled as evasion granted to Assassins",
+      "reviewed": "2026-12-03",
+      "rule": {
+        "grants_flying": "Assassin"
+      }
+    },
     "Craterhoof Behemoth": {
       "status": "override",
       "note": "approx: ETB +X/+X as anthem 5 (blitzed: that turn only); haste kept",
@@ -2394,11 +2402,12 @@
     },
     "Rent Is Due": {
       "status": "override",
-      "note": "end step: tap two untapped creatures/Treasures to draw (Vihaan's vigilance keeps the army untapped); estimated 1 card per round",
+      "note": "end step: tap two untapped creatures/Treasures to draw (Vihaan's vigilance keeps the army untapped); estimated 1 card per round once Vihaan and 2+ Treasures are out",
       "reviewed": "2026-12-03",
       "rule": {
         "on": "upkeep",
-        "draw": 1
+        "draw": 1,
+        "needs_army": true
       }
     },
     "Rev, Tithe Extractor": {
@@ -2620,12 +2629,13 @@
     },
     "Skullclamp": {
       "status": "override",
-      "note": "post-combat main: clamp an animated Treasure (still a creature until end of turn), sac it for mana (draw 2), that mana pays the next equip — every Treasure after the first is 2 cards. Modeled as a conservative 2 cards per turn whether or not anything attacked (walled boards still animate); real yield scales with Treasures spent",
+      "note": "post-combat main: clamp an animated Treasure (still a creature until end of turn), sac it for mana (draw 2), that mana pays the next equip — every Treasure after the first is 2 cards. Modeled as 2 cards per turn once Vihaan and 2+ Treasures are out; real yield scales with Treasures spent",
       "reviewed": "2026-12-03",
       "rule": {
         "on": "upkeep",
         "draw": 2,
-        "equip": 1
+        "equip": 1,
+        "needs_army": true
       }
     },
     "Smaug the Magnificent": {
@@ -2702,11 +2712,12 @@
     },
     "Species Specialist": {
       "status": "override",
-      "note": "name Assassin: every animated Treasure that dies draws (sacrificed for mana while a creature, Skullclamp chains, blocks); estimated 1 card per round, real yield scales with Treasures spent",
+      "note": "name Assassin: every animated Treasure that dies draws; estimated 1 card per round once Vihaan and 2+ Treasures are out",
       "reviewed": "2026-12-03",
       "rule": {
         "on": "upkeep",
-        "draw": 1
+        "draw": 1,
+        "needs_army": true
       }
     },
     "Spirit Water Revival": {

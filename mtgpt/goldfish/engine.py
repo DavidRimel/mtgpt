@@ -1102,6 +1102,8 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
             continue
         if spec.subject_type and (subject is None or not _has_type(s, subject, spec.subject_type)):
             continue
+        if spec.needs_army and not (s.treasures >= 2 and _animator_power(s)):
+            continue
         if spec.once_per_turn:
             if perm.card in s.once_fired:
                 continue

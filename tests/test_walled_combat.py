@@ -221,3 +221,19 @@ def test_a_tutor_fetches_team_evasion_for_a_walled_army():
     early = game(VIHAAN, memorial, turn=2, engine=engine, on_board=["Treasure Boss"])
     early.treasures = early.army = 4
     assert _evasion_needed(early, {"Flying Memorial"}) == []
+
+
+def test_an_army_dependent_engine_fires_only_with_the_army_out():
+    clamp = card("Bone Clamp", "Artifact", "", mana_cost="{1}", identity="U")
+    rule = {"Bone Clamp": {"on": "upkeep", "draw": 2, "needs_army": True},
+            "Treasure Boss": {"animate_treasures": 3}}
+    alone = game(clamp, VIHAAN, turn=3, engine=rule, on_board=["Bone Clamp"])
+    hand = len(alone.hand)
+    alone = _pass(alone)
+    assert len(alone.hand) == hand + 1  # the draw step only
+
+    army = game(clamp, VIHAAN, turn=3, engine=rule, on_board=["Bone Clamp", "Treasure Boss"])
+    army.treasures = army.army = 2
+    hand = len(army.hand)
+    army = _pass(army)
+    assert len(army.hand) == hand + 1 + 2
