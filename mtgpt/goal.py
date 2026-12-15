@@ -62,7 +62,7 @@ _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "da
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
                     "min_power", "mill", "unblockable_power", "island_mana",
                     "copy_counters", "legend_anthem", "waterbend", "waterbend_draw",
-                    "wheel_treasure", "wheel_draw")
+                    "wheel_treasure", "wheel_draw", "dig_look", "dig_take")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -287,6 +287,12 @@ class EngineSpec:
     #: Transmute: pay this and discard the card from hand, sorcery speed, to
     #: search for a card with the same mana value (Muddle the Mixture: "{1}{U}{U}").
     transmute: str | None = None
+    #: Look at the top `dig_look`, take up to `dig_take` of the card types in
+    #: `dig_type` ("artifact|enchantment"; empty: any), the rest to the bottom
+    #: (Arcanist's Owl: 4, 1, "artifact|enchantment").
+    dig_look: int = 0
+    dig_take: int = 0
+    dig_type: str = ""
     #: Every nonblue creature returns to hand: the opponents' blockers are gone
     #: this turn, except the blue opponent's (Inundate).
     clear_blockers: bool = False
@@ -634,6 +640,9 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         land_types = spec.get("land_types", "")
         if not isinstance(land_types, str):
             raise GoalError(f"{where}.land_types", "must be land types, e.g. \"forest\"", [land_types])
+        dig_type = spec.get("dig_type", "")
+        if not isinstance(dig_type, str):
+            raise GoalError(f"{where}.dig_type", "must be card types, e.g. \"artifact|enchantment\"", [dig_type])
         types = {}
         for key in _TYPE_SPEC_FIELDS:
             value = spec.get(key, "")
@@ -646,7 +655,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
             extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
-            flashback=flashback, transmute=transmute,
+            flashback=flashback, transmute=transmute, dig_type=dig_type.lower(),
             land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools, **types,

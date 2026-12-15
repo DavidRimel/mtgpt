@@ -151,12 +151,40 @@
       "note": "one mana of any commander color",
       "reviewed": "2026-10-01"
     },
+    "Arcanist's Owl": {
+      "status": "override",
+      "note": "3/3 flyer; on entering look at top 4, take an artifact or enchantment, rest to bottom",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "dig_look": 4,
+        "dig_take": 1,
+        "dig_type": "artifact|enchantment"
+      }
+    },
     "Archetype of Imagination": {
       "status": "override",
       "note": "team flying; opponents' flyers lose flying (flying already gets through)",
       "reviewed": "2026-11-19",
       "rule": {
         "team_flying": true
+      }
+    },
+    "Archmage Emeritus": {
+      "status": "override",
+      "note": "magecraft: draw per instant/sorcery cast (copies not modeled)",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "draw": 1
+      }
+    },
+    "Archmage of Runes": {
+      "status": "override",
+      "note": "draw per instant/sorcery; cost reduction not modeled",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "draw": 1
       }
     },
     "Archmage's Charm": {
@@ -398,6 +426,11 @@
       "note": "net one of R/W per turn",
       "reviewed": "2026-12-02"
     },
+    "Brainstorm": {
+      "status": "parsed",
+      "note": "draw 3, put back 2",
+      "reviewed": "2026-12-14"
+    },
     "Brass's Bounty": {
       "status": "parsed",
       "note": "Treasure per land",
@@ -486,6 +519,15 @@
         "reanimated_haste": true
       }
     },
+    "Chakra Meditation": {
+      "status": "override",
+      "note": "draw per instant/sorcery (discard clause ignored); ETB regrowth not modeled",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "draw": 1
+      }
+    },
     "Channeler Initiate": {
       "status": "parsed",
       "note": "dork, any color (3 uses from its own counters); ETB counters start -1/-1 loops",
@@ -561,6 +603,11 @@
       "status": "parsed",
       "note": "draws 2 per opponent draw (6 a round), stopping 15 cards above decking (user's rule)",
       "reviewed": "2026-10-01"
+    },
+    "Consider": {
+      "status": "parsed",
+      "note": "draw 1; surveil 1 ignored",
+      "reviewed": "2026-12-14"
     },
     "Contagion Clasp": {
       "status": "parsed",
@@ -1382,6 +1429,15 @@
       "note": "graveyard hate; held per parser",
       "reviewed": "2026-10-01"
     },
+    "Hedron Crab": {
+      "status": "override",
+      "note": "approx: one land drop a round mills 3 (landfall); target any player, aimed at yourself",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "on": "upkeep",
+        "mill": 3
+      }
+    },
     "Hell to Pay": {
       "status": "parsed",
       "note": "held removal; excess-damage tapped Treasures not modeled",
@@ -1988,6 +2044,15 @@
       "rule": {
         "anthem": 1,
         "anthem_type": "Merfolk"
+      }
+    },
+    "Mesmeric Orb": {
+      "status": "override",
+      "note": "approx: you mill ~5 a round from your untapping permanents; opponents' mills ignored",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "on": "upkeep",
+        "mill": 5
       }
     },
     "Mind Stone": {
@@ -2641,6 +2706,16 @@
       "status": "parsed",
       "note": "one-sided sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
       "reviewed": "2026-10-01"
+    },
+    "Sage of the Falls": {
+      "status": "override",
+      "note": "approx: loot per non-Human creature entering counted as a draw (digs the library; overstates hand size)",
+      "reviewed": "2026-12-14",
+      "rule": {
+        "on": "creature_etb",
+        "draw": 1,
+        "may": true
+      }
     },
     "Sapphire Medallion": {
       "status": "override",

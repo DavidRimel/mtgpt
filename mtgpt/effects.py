@@ -186,6 +186,9 @@ class SimEffect:
     #: Look at the top `dig_look`, keep `dig_take` (Dig Through Time).
     dig_look: int = 0
     dig_take: int = 0
+    #: Only cards whose type line has one of these words ("artifact|enchantment")
+    #: can be taken by the dig (Arcanist's Owl); empty means any card.
+    dig_type: str = ""
     delve: bool = False
     #: Spells per turn castable without paying (One with the Multiverse).
     free_spell_per_turn: int = 0

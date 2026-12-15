@@ -17,7 +17,7 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, _alt_costs, answer_reserve, army_gets_through, apply, available_mana, devotion_to_blue, find_card,
+from .engine import (GameState, Permanent, _alt_costs, answer_reserve, evaluate, army_gets_through, apply, available_mana, devotion_to_blue, find_card,
                      legal_actions, production, removal_engines, win_label)
 from .mana import parse_cost
 
@@ -30,6 +30,9 @@ HOLD_MARGIN = 10
 #: From its curve turn on, the commander outranks ramp: ramp exists to cast the
 #: commander sooner, so spending the curve turn on ramp instead defeats it.
 _COMMANDER_ON_CURVE = -0.5
+#: The permanent that completes the thing outranks everything but a win, and
+#: is cast even into the mana kept up for a held answer: the engine is the plan.
+_COMPLETES_THING = -0.75
 
 
 def choose(state: GameState) -> dict:
@@ -103,6 +106,9 @@ def choose(state: GameState) -> dict:
         if not _mass_reanimate_worth_it(state, idx):
             continue
         rank = tier(state, idx)
+        if rank not in (None, "hold") and kind == "cast" and _completes_thing(state, idx):
+            options.append((_COMPLETES_THING, state.cards[idx].mana_value, name, kind, action))
+            continue
         if (rank not in (None, "hold") and reserve
                 and _cost(state, idx) > available_mana(state) - reserve):
             continue  # keep mana up for the held answer
@@ -122,6 +128,20 @@ def choose(state: GameState) -> dict:
             return min(tier_options, key=lambda o: (-o[1], o[2]))[-1]
         return best[-1]
     return {"pass": True}
+
+
+def _completes_thing(state: GameState, idx: int) -> bool:
+    """Would this permanent, on the battlefield, bring the thing online now?"""
+    card = state.cards[idx]
+    if not card.is_permanent or card.is_commander or evaluate(state, state.goal.thing):
+        return False
+    probe = Permanent(card=idx, name=card.name, power=card.effect.power,
+                      is_creature=card.is_creature, entered=state.turn_index)
+    state.battlefield.append(probe)
+    try:
+        return evaluate(state, state.goal.thing)
+    finally:
+        state.battlefield.remove(probe)
 
 
 def _cost(state: GameState, idx: int) -> int:

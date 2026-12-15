@@ -184,3 +184,66 @@ def test_the_pilot_casts_the_commander_before_transmuting():
              engine={**WIN_ON_EMPTY, "Drift Wall": {"transmute": "{1}{U}{U}"}})
     s.turn = 3
     assert choose(s) != {"transmute": "Drift Wall"}
+
+
+# --- A typed dig: look at the top N, take one of a type (Arcanist's Owl) -----
+
+OWL = card("Owl Digger", "Artifact Creature — Bird", "", mana_cost="{U}{U}{U}{U}", power=3.0,
+           identity="U")
+OWL_RULE = {"Owl Digger": {"dig_look": 4, "dig_take": 1, "dig_type": "artifact|enchantment"}}
+
+
+def _stack_top(s, names):
+    for name in reversed(names):
+        idx = next(i for i in s.library if s.cards[i].name == name)
+        s.library.remove(idx)
+        s.library.insert(0, idx)
+
+
+def test_a_typed_dig_takes_a_card_of_that_type():
+    s = game(OWL, ENGINE, hand=["Owl Digger"], lands_in_play=4, engine=OWL_RULE)
+    _stack_top(s, ["Island Land", "Draw Engine", "Island Land"])
+    s = apply(s, {"cast": "Owl Digger"})
+    assert [s.cards[i].name for i in s.hand] == ["Draw Engine"]
+
+
+def test_a_typed_dig_takes_nothing_when_no_card_matches():
+    s = game(OWL, DRAWER, hand=["Owl Digger"], lands_in_play=4, engine=OWL_RULE)
+    _stack_top(s, ["Big Draw", "Island Land", "Island Land", "Island Land"])
+    size = len(s.library)
+    s = apply(s, {"cast": "Owl Digger"})
+    assert s.hand == []
+    assert len(s.library) == size
+    assert s.cards[s.library[0]].name != "Big Draw"  # the looked-at cards went to the bottom
+
+
+# --- The pilot casts the card that completes the thing first ----------------
+
+RAMP_ROCK = card("Blue Rock", "Artifact", "{T}: Add {U}.", mana_cost="{2}", produced_mana="U",
+                 identity="U")
+HELD = card("Fish Counter", "Instant", "Counter target spell.", mana_cost="{U}{U}", identity="U")
+ENGINE_THING = {"all": ["commander", {"battlefield": ["Draw Engine"]}]}
+
+
+def _thing_game(*cards, hand, lands, **kw):
+    from simdeck import rigged
+    from mtgpt.models import ResolvedDeck
+    from test_merfolk_namor import ISLAND, NAMOR, NAMOR_ENGINE
+    deck = ResolvedDeck(commanders=(NAMOR,),
+                        cards=tuple((1, c) for c in cards) + ((99 - len(cards), ISLAND),))
+    goal = {"archetype": "custom", "thing": ENGINE_THING, "win": {"opponent_life_lost": 999},
+            "engine": {**NAMOR_ENGINE, "Draw Engine": {"on": "creature_etb", "draw": 1}}, **kw}
+    return rigged(source=deck, land=ISLAND.name, goal=goal, commander_out=True,
+                  hand=hand, lands_in_play=lands)
+
+
+def test_the_card_that_completes_the_thing_is_cast_before_ramp():
+    s = _thing_game(ENGINE, RAMP_ROCK, hand=["Draw Engine", "Blue Rock"], lands=5)
+    assert choose(s) == {"cast": "Draw Engine"}
+
+
+def test_the_card_that_completes_the_thing_ignores_the_answer_reserve():
+    s = _thing_game(ENGINE, HELD, hand=["Draw Engine", "Fish Counter"], lands=5,
+                    opponent_win={"from_turn": 2, "every": [1, 1]})
+    s.turn = 5
+    assert choose(s) == {"cast": "Draw Engine"}

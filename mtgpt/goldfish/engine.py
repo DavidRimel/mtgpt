@@ -354,6 +354,8 @@ def _overridden(info: CardInfo, spec) -> CardInfo:
                                           double_striker=e.double_striker,
                                           draw_once=spec.draw_once, mana_once=spec.mana_once,
                                           treasure_once=spec.treasure_once,
+                                          dig_look=spec.dig_look, dig_take=spec.dig_take,
+                                          dig_type=spec.dig_type,
                                           shuffle_self=e.shuffle_self))
 
 
@@ -788,7 +790,8 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
     if effect.dig_look:
         top = s.library[:effect.dig_look]
         del s.library[:effect.dig_look]
-        chosen = _best_cards(s, top, effect.dig_take)
+        takeable = [i for i in top if not effect.dig_type or _tutor_matches(s.cards[i], effect.dig_type)]
+        chosen = _best_cards(s, takeable, effect.dig_take)
         s.hand.extend(chosen)
         s.library.extend(i for i in top if i not in chosen)
     if effect.emergent:
