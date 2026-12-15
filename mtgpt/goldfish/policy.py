@@ -53,6 +53,18 @@ def choose(state: GameState) -> dict:
                     1 for pip in parse_cost(card.mana_cost)[1] if "U" in pip)) >= len(state.library):
                 return action
 
+    # Transmute for a missing draw-out win card (Lab Maniac, Thassa's Oracle).
+    # Not while the commander can be cast instead.
+    commander_castable = any("cast" in a and state.cards[_castable_index(state, a["cast"])].is_commander
+                             for a in legal)
+    if not state.looking_ahead and not commander_castable:
+        missing = _draw_out_missing(state)
+        for action in legal:
+            if "transmute" in action:
+                mv = state.cards[find_card(state, action["transmute"], state.hand)].mana_value
+                if any(state.cards[find_card(state, n, state.library)].mana_value == mv for n in missing):
+                    return action
+
     # Win now if a card the win condition names would do it: no ramp first.
     if not state.looking_ahead:
         win_names = set(condition_names(state.goal.win))
@@ -442,6 +454,22 @@ def _spend_after(state: GameState, land: dict) -> int:
         apply(after, action, in_place=True)
 
 
+def _draw_out_missing(state: GameState) -> list[str]:
+    """The library's draw-out win cards (empty-library winners first, then
+    Thassa's Oracle) when none is in hand or on the battlefield; else []."""
+    def winner(card):
+        spec = state.goal.engine_for(card.name)
+        return spec is not None and spec.empty_draw_wins
+
+    held = [state.cards[i] for i in state.hand] + [
+        state.cards[p.card] for p in state.battlefield if p.card is not None]
+    if any(winner(c) or c.effect.thoracle for c in held):
+        return []
+    names = {state.cards[i].name: (0 if winner(state.cards[i]) else 1) for i in state.library
+             if winner(state.cards[i]) or state.cards[i].effect.thoracle}
+    return sorted(names, key=lambda n: (names[n], n))
+
+
 def _tutor_choice(state: GameState, legal: list[dict]) -> dict:
     """The first missing piece of the thing, then of the win; otherwise the
     highest-priority, most expensive card available."""
@@ -449,6 +477,7 @@ def _tutor_choice(state: GameState, legal: list[dict]) -> dict:
     present = {p.name for p in state.battlefield} | {state.cards[i].name for i in state.hand}
     wanted = (_answer_needed(state, offered) + _evasion_needed(state, offered)
               + _combo_halves(state) + _closest_combo(state, offered)
+              + _draw_out_missing(state)
               + _multipliers(state, offered)
               + list(_plan_names(state))
               + [name for name, _ in state.goal.engine])

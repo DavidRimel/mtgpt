@@ -338,7 +338,10 @@ def _overridden(info: CardInfo, spec) -> CardInfo:
     """An engine override replaces the parsed effect: only the card's body
     (power, equipment bonus) and land face survive, so its text's draw, mana,
     and interaction no longer apply on top of the override. The override's own
-    `mana` becomes the card's mana."""
+    `mana` becomes the card's mana. A rule that only adds transmute keeps the
+    parsed effect: transmute is an extra way to use the card."""
+    if spec.transmute and spec == type(spec)(transmute=spec.transmute):
+        return info
     e = info.effect
     return replace(info, effect=SimEffect(power=e.power, power_bonus=e.power_bonus,
                                           land_colors=e.land_colors,
@@ -424,6 +427,8 @@ def legal_actions(state: GameState) -> list[dict]:
                 actions.append({"graveyard_cast": state.cards[idx].name})
     for name in _flashbacks(state, units):
         actions.append({"flashback": name})
+    for name in _transmutes(state, units):
+        actions.append({"transmute": name})
     if _has_tag(state, "sac_outlet"):
         for name in sorted({p.name for p in state.battlefield if p.is_creature}):
             actions.append({"sacrifice": name})
@@ -589,6 +594,8 @@ def apply(state: GameState, action: dict, *, in_place: bool = False) -> GameStat
         _graveyard_cast(s, action["graveyard_cast"])
     elif "flashback" in action:
         _flashback(s, action["flashback"])
+    elif "transmute" in action:
+        _transmute(s, action["transmute"])
     elif "put_back" in action:
         _put_back(s, action["put_back"])
     elif "tutor" in action:
@@ -1019,12 +1026,48 @@ def _fetch_land(s: GameState, *, to_battlefield: bool, tapped: bool, types: str 
 def _draw(s: GameState, n: int) -> None:
     """Draw `n` cards. Drawing from an empty library loses the game."""
     for _ in range(n):
-        if s.over:
+        if s.over or s.alt_win:
             return
         if not s.library:
-            _lose(s, "decked")
+            winner = _draw_out_winner(s)
+            if winner is not None:
+                s.alt_win = winner
+                s.log.append(f"T{s.turn}: drew from an empty library: win ({winner})")
+            else:
+                _lose(s, "decked")
             return
         s.hand.append(s.library.pop(0))
+
+
+def _draw_out_winner(s: GameState) -> str | None:
+    """The permanent that turns a draw from an empty library into a win, if one is out."""
+    for perm in s.battlefield:
+        if _face(perm) is None:
+            continue
+        name = s.cards[_face(perm)].name
+        spec = s.goal.engine_for(name)
+        if spec is not None and spec.empty_draw_wins:
+            return name
+    return None
+
+
+def _trigger_times(s: GameState, perm: Permanent) -> int:
+    """1, plus one for each doubler out that covers `perm`'s triggers."""
+    times = 1
+    if not perm.is_creature:
+        return times
+    is_commander = _face(perm) is not None and perm.copy_of is None and s.cards[_face(perm)].is_commander
+    for other in s.battlefield:
+        if other is perm or _face(other) is None:
+            continue
+        spec = s.goal.engine_for(s.cards[_face(other)].name)
+        if spec is None or not spec.trigger_double:
+            continue
+        if spec.trigger_double == "commander":
+            times += is_commander
+        elif _has_type(s, perm, spec.trigger_double):
+            times += 1
+    return times
 
 
 def _lose(s: GameState, reason: str) -> None:
@@ -1111,31 +1154,40 @@ def _fire(s: GameState, event: str, *, exclude: Permanent | None = None,
                     s, s.cards[subject.card].mana_value if subject is not None and subject.card is not None else 0):
                 continue  # nothing to return: the once-a-turn use is not spent
             s.once_fired.append(perm.card)
-        if s.triggers_this_turn >= TRIGGER_CAP:
-            if s.triggers_this_turn == TRIGGER_CAP:
-                s.log.append(f"T{s.turn}: trigger cap ({TRIGGER_CAP}) reached; stopped firing")
-                s.triggers_this_turn += 1
-            return
-        s.triggers_this_turn += 1
-        s.opponent_life_lost += spec.drain * OPPONENTS + spec.damage
-        _draw(s, min(spec.draw, max(0, len(s.library) - MAY_DRAW_LIBRARY_FLOOR))
-              if spec.may else spec.draw)
-        _make_treasures(s, spec.treasure)
-        if spec.treasure_per_army and _animator_power(s):
-            _make_treasures(s, s.army + s.army_spent)
-        count = spec.tokens
-        if spec.tokens_per_blue_pip and cast is not None:
-            count += _blue_pips(cast)
-        for _ in range(count):
-            token = Permanent(card=None, name="Token", power=spec.token_power,
-                              is_creature=True, entered=s.turn_index, token_type=spec.token_type,
-                              flying=spec.token_flying)
-            s.battlefield.append(token)
-            _fire(s, "creature_etb", exclude=token, subject=token)
-            _fire(s, "token_created")
-        if count:
-            _fire(s, "tokens_created")
-        _graveyard_effects(s, spec, source=perm, dying=subject)
+        for _ in range(_trigger_times(s, perm)):
+            if s.over or s.alt_win:
+                return
+            if s.triggers_this_turn >= TRIGGER_CAP:
+                if s.triggers_this_turn == TRIGGER_CAP:
+                    s.log.append(f"T{s.turn}: trigger cap ({TRIGGER_CAP}) reached; stopped firing")
+                    s.triggers_this_turn += 1
+                return
+            s.triggers_this_turn += 1
+            _resolve_trigger(s, perm, spec, subject=subject, cast=cast)
+
+
+def _resolve_trigger(s: GameState, perm: Permanent, spec, *, subject: Permanent | None,
+                     cast: CardInfo | None) -> None:
+    """One resolution of `perm`'s engine trigger."""
+    s.opponent_life_lost += spec.drain * OPPONENTS + spec.damage
+    _draw(s, min(spec.draw, max(0, len(s.library) - MAY_DRAW_LIBRARY_FLOOR))
+          if spec.may and _draw_out_winner(s) is None else spec.draw)
+    _make_treasures(s, spec.treasure)
+    if spec.treasure_per_army and _animator_power(s):
+        _make_treasures(s, s.army + s.army_spent)
+    count = spec.tokens
+    if spec.tokens_per_blue_pip and cast is not None:
+        count += _blue_pips(cast)
+    for _ in range(count):
+        token = Permanent(card=None, name="Token", power=spec.token_power,
+                          is_creature=True, entered=s.turn_index, token_type=spec.token_type,
+                          flying=spec.token_flying)
+        s.battlefield.append(token)
+        _fire(s, "creature_etb", exclude=token, subject=token)
+        _fire(s, "token_created")
+    if count:
+        _fire(s, "tokens_created")
+    _graveyard_effects(s, spec, source=perm, dying=subject)
 
 
 # --- Turn structure --------------------------------------------------------
@@ -1289,6 +1341,39 @@ def _flashback(s: GameState, name: str) -> None:
     s.log.append(f"T{s.turn}: flashback {name} ({len(plan)} mana)")
     _fire_cast(s, card)
     _resolve(s, idx, exile=True)
+
+
+def _transmute(s: GameState, name: str) -> None:
+    """Pay the transmute cost and discard the card: search for a card with its mana value."""
+    idx = find_card(s, name, s.hand)
+    spec = s.goal.engine_for(name)
+    units = _units(s)
+    plan = plan_payment(units, *parse_cost(spec.transmute))
+    _spend(s, plan, units)
+    s.spent_this_turn[_spend_category(s, idx)] += len(plan)
+    s.hand.remove(idx)
+    s.graveyard.append(idx)
+    s.log.append(f"T{s.turn}: transmute {name} ({len(plan)} mana)")
+    s.pending_tutor = f"mv={int(s.cards[idx].mana_value)}"
+    s.tutors_left = 1
+    s.pending_tutor_top = False
+    s.pending_tutor_source = None
+
+
+def _transmutes(s: GameState, units: list[Unit]) -> list[str]:
+    """Cards in hand that can transmute now: the cost is payable and the
+    library holds a card of the same mana value."""
+    names = []
+    for idx in _first_of_each(s, s.hand):
+        card = s.cards[idx]
+        spec = s.goal.engine_for(card.name)
+        if spec is None or not spec.transmute:
+            continue
+        if not any(s.cards[i].mana_value == card.mana_value for i in s.library):
+            continue
+        if plan_payment(units, *parse_cost(spec.transmute)) is not None:
+            names.append(card.name)
+    return names
 
 
 def _flashbacks(s: GameState, units: list[Unit]) -> list[str]:
@@ -2480,6 +2565,8 @@ def _tutor_allowed(s: GameState, source: int | None, idx: int, restriction: str,
 def _tutor_matches(card: CardInfo, restriction: str) -> bool:
     if restriction == "any":
         return True
+    if restriction.startswith("mv="):
+        return not card.is_land and card.mana_value == float(restriction[3:])
     line = card.type_line.lower()
     return any(word in line for word in restriction.split("|"))
 

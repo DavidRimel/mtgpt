@@ -75,9 +75,10 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
                      "exile_self", "wheel", "self_combat", "attack_treasure_damage",
-                     "extra_combat_hit", "extra_combat_sac")
+                     "extra_combat_hit", "extra_combat_sac", "empty_draw_wins")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
+                     "trigger_double",
                      "grants_islandwalk", "unblockable_one",
                      "grants_flying", "grants_menace", "grants_trample", "grants_deathtouch",
                      "grants_double_strike", "shields_attackers")
@@ -283,6 +284,9 @@ class EngineSpec:
     #: Cast again from the graveyard for this cost, then exiled (Multiversal
     #: Recruitment: "{5}{U}{U}").
     flashback: str | None = None
+    #: Transmute: pay this and discard the card from hand, sorcery speed, to
+    #: search for a card with the same mana value (Muddle the Mixture: "{1}{U}{U}").
+    transmute: str | None = None
     #: Every nonblue creature returns to hand: the opponents' blockers are gone
     #: this turn, except the blue opponent's (Inundate).
     clear_blockers: bool = False
@@ -327,6 +331,13 @@ class EngineSpec:
     #: After it first resolves, the spell is exiled and you cast a free copy of
     #: it at the start of each of your turns (Echocasting Symposium).
     paradigm: bool = False
+    #: While this is out, drawing from an empty library wins instead of losing
+    #: (Laboratory Maniac, Jace, Wielder of Mysteries).
+    empty_draw_wins: bool = False
+    #: A triggered ability of another creature you control of this type, or of
+    #: your commander when "commander", triggers an additional time (Roaming
+    #: Throne naming Merfolk; Wizard's Staff carried by the commander).
+    trigger_double: str = ""
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -612,6 +623,10 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         if flashback is not None and not (isinstance(flashback, str) and _MANA_COST.fullmatch(flashback)):
             raise GoalError(f"{where}.flashback", "must be a mana cost in symbols, e.g. \"{5}{U}{U}\"",
                             [flashback])
+        transmute = spec.get("transmute")
+        if transmute is not None and not (isinstance(transmute, str) and _MANA_COST.fullmatch(transmute)):
+            raise GoalError(f"{where}.transmute", "must be a mana cost in symbols, e.g. \"{1}{U}{U}\"",
+                            [transmute])
         mass_reanimate = spec.get("mass_reanimate")
         if mass_reanimate is not None and mass_reanimate not in MASS_REANIMATE:
             raise GoalError(f"{where}.mass_reanimate",
@@ -631,7 +646,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
             extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
-            flashback=flashback,
+            flashback=flashback, transmute=transmute,
             land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools, **types,
