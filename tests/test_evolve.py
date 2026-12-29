@@ -67,3 +67,65 @@ def test_build_deck_round_trips_genome_of():
     built = ev.build_deck(g, START.commanders, CARDS)
     assert ev.genome_of(built) == g
     assert built.commanders == START.commanders
+
+
+# --- search ------------------------------------------------------------------
+
+ROCKS = [card(f"Rock {i}", "Artifact", "", mana_cost="{2}") for i in range(25)]
+OXEN = [card(f"Ox {i}", "Creature — Ox", "", mana_cost="{2}{G}", power=4.0) for i in range(25)]
+FAST_GOAL = {"archetype": "custom", "thing": "commander",
+             "win": {"opponent_life_lost": 40}, "walled_from_turn": None}
+SLOW = deck(*OXEN[:8], *ROCKS[8:], lands=37)
+ALL = {c.name: c for c in (*ROCKS, *OXEN, forest())}
+OX_POOL = tuple(c.name for c in OXEN[8:])
+TINY = dict(population=8, generations=3, stall=3, elites=2, finalists=2,
+            screen_games=30, race_games=60, confirm_games=200, workers=1)
+
+
+def run_search(goal=FAST_GOAL, locked=frozenset(), start=SLOW, **over):
+    settings = ev.Settings(**(TINY | over))
+    gene_pool = OX_POOL + tuple(n for n, _ in ev.genome_of(start))
+    return ev.search(start, ALL, goal, bracket=3, gene_pool=gene_pool, locked=locked,
+                     roles=None, settings=settings)
+
+
+def test_search_finds_and_confirms_a_better_card():
+    out = run_search(generations=4)
+    assert out["winner"] is not None
+    win = out["finalists"][out["winner"]]
+    assert win["verdict"] == "keep"
+    assert any(n.startswith("Ox ") for n in win["swaps"]["in"])
+    assert win["fresh_primary"] > out["start_primary"]
+
+
+def test_search_never_cuts_locked_or_changes_land_count():
+    locked = frozenset({"Rock 20", "Ox 0"})
+    out = run_search(locked=locked)
+    for f in out["finalists"]:
+        assert not (set(f["swaps"]["out"]) & locked)
+        assert dict(f["genome"])["Forest"] == 37
+
+
+def test_a_child_that_breaks_the_goal_is_rejected_not_raised():
+    goal = FAST_GOAL | {"thing": {"all": ["commander", {"battlefield": ["Rock 9"]}]}}
+    out = run_search(goal=goal)
+    assert sum(g["rejected"] for g in out["generations"]) > 0
+    for f in out["finalists"]:
+        assert "Rock 9" not in f["swaps"]["out"]
+
+
+def test_all_children_rejected_still_finishes():
+    everything = frozenset(n for n, _ in ev.genome_of(SLOW) if n != "Forest")
+    out = run_search(locked=everything, start=deck(*OXEN[:8], *ROCKS[8:], lands=37))
+    assert out["winner"] is None
+    assert len(out["generations"]) >= 1
+
+
+def test_same_seed_same_result():
+    short = dict(generations=2, finalists=1, confirm_games=60)
+    assert run_search(**short)["finalists"] == run_search(**short)["finalists"]
+
+
+def test_workers_two_matches_workers_one():
+    short = dict(generations=2, finalists=1, confirm_games=60)
+    assert run_search(workers=2, **short)["finalists"] == run_search(workers=1, **short)["finalists"]
