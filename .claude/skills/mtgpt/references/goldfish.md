@@ -267,7 +267,7 @@ it recovers from disruption (`disruption`).
 6. Report the differences and keep or revert the swap. Later iterations
    reuse the user's mode unless they ask to change it.
 
-For a fast table (bracket 4 and up) add `opponent_win`: from that round on an
+For a fast table (bracket 4 High-Power and up) add `opponent_win`: from that round on an
 opponent tries to win each round, and you lose unless you hold removal or a
 counterspell (spent) or have a stax piece out. Read `opponent_win` and
 `win.win_by_round` in the report.
@@ -297,4 +297,5 @@ and on the battlefield they protect the commander from removal.
 
 A goal may set `"target_round"` (a whole number of rounds). The scorecard's
 primary metric is wins by that round; without it the bracket default applies:
-bracket 1–2 → 7, bracket 3 → 5, bracket 4 → 4, bracket 5 → 3.
+WotC's "around N turns of setup" (December 2026): bracket 1 → 9, 2 → 8,
+3 → 7, 4 → 5, 5 → 3 (Unlimited states none).

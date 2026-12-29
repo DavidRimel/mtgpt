@@ -42,8 +42,9 @@ preferred whenever the loop picks a card to add.
 
 - `python3 -m mtgpt.cli classify "<name>" ...` — real card, its functions.
 - In the commander's color identity.
-- Bracket: no mass land denial below bracket 4; count Game Changers against the
-  bracket's allowance (`references/brackets.md`).
+- Bracket: no mass land denial below bracket 5; count Game Changers against the
+  bracket's allowance, with no Permanent Fast Mana at bracket 3 and at most 3 at
+  bracket 4; no two-card combos through bracket 3 (`references/brackets.md`).
 
 ## Pre-scan
 

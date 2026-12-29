@@ -13,7 +13,7 @@ adapter — stays a thin dispatch layer.
 from __future__ import annotations
 
 from .audit import AuditReport, audit
-from .brackets import BracketReport, check
+from .brackets import PERMANENT_FAST_MANA, BracketReport, check
 from .classify import classify, classify_deck
 from .deckparse import parse
 from .errors import DeckStructureError, SourceUnavailable, UnresolvedCards
@@ -113,6 +113,7 @@ def _bracket_dict(report: BracketReport) -> dict:
         "target_name": report.target_name,
         "compliant": report.compliant,
         "game_changers": list(report.game_changers),
+        "fast_mana": list(report.fast_mana),
         "tutor_count": report.tutor_count,
         "mass_land_denial": list(report.mass_land_denial),
         "extra_turns": list(report.extra_turns),
@@ -912,6 +913,11 @@ def suggest_additions(
         1 for c in deck.commanders if c.is_game_changer
     )
     gc_budget = None if gc_allowance is None else gc_allowance - gc_in_deck
+    fast_in_deck = sum(
+        1 for c in [c for _, c in deck.cards] + list(deck.commanders)
+        if c.is_game_changer and c.name in PERMANENT_FAST_MANA
+    )
+    fast_budget = None if rule.fast_mana_max is None else rule.fast_mana_max - fast_in_deck
 
     suggestions = []
     for candidate in pool:
@@ -924,6 +930,9 @@ def suggest_additions(
         if candidate["is_game_changer"]:
             if gc_budget is not None and gc_budget <= 0:
                 continue
+            if candidate["name"] in PERMANENT_FAST_MANA:
+                if fast_budget is not None and fast_budget <= 0:
+                    continue
         fills = sorted(set(candidate["functions"]) & wanted)
         if not fills:
             continue
@@ -939,6 +948,9 @@ def suggest_additions(
         suggestions.append(entry)
         if candidate["is_game_changer"] and gc_budget is not None:
             gc_budget -= 1
+        if (candidate["is_game_changer"] and candidate["name"] in PERMANENT_FAST_MANA
+                and fast_budget is not None):
+            fast_budget -= 1
 
     suggestions.sort(
         key=lambda s: (len(s["fills"]), s.get("synergy") or 0.0), reverse=True

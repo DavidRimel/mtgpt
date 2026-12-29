@@ -88,7 +88,7 @@ def test_bracket_passes_target_through(monkeypatch):
 
     def fake(text, target=3, client=None):
         seen["target"] = target
-        return {"target": target, "target_name": "Core"}
+        return {"target": target, "target_name": "Battlecruiser"}
 
     monkeypatch.setattr(cli.api, "bracket_check", fake)
     cli.main(["bracket", "--file", str(FIXTURES / "sample_deck.txt"), "--target", "2"])
