@@ -257,3 +257,12 @@ def test_floors_without_roles_ignore_custom_roles():
     before = deck(*[removal(i) for i in range(6)], lands=37)
     after = deck(*[removal(i) for i in range(5)], BEAR, lands=37)
     assert sc.floors(before, after, 3)["ok"]
+
+
+def test_score_deck_matches_run_scorecard():
+    d = deck(SOL_RING, BEAR, lands=37)
+    s, impact = sc.score_deck(d, NEVER_GOAL, games=10, seed=1, round_=7)
+    assert s == sc.run_scorecard([d], NEVER_GOAL, bracket=3, games=10)["score"]
+    assert impact is None
+    _, impact = sc.score_deck(d, NEVER_GOAL, games=10, seed=1, round_=7, impact=True)
+    assert "Sol Ring" in impact

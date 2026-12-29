@@ -241,6 +241,18 @@ def _magnitude(code: str, report, assembled: tuple[dict, ...]) -> int:
     return 0
 
 
+def score_deck(deck: ResolvedDeck, goal: dict, *, games: int, seed: int, round_: int,
+               turns: int = DEFAULT_TURN_CAP, disruption: bool = True,
+               impact: bool = False) -> tuple[dict, dict | None]:
+    """One deck's scorecard numbers over `games` games, and its per-card impact
+    when `impact` is set."""
+    report = simulate(deck, goal, games=games, turn_cap=turns, seed=seed,
+                      disruption=disruption, impact_round=round_ if impact else None)
+    setup = prepare(deck, goal)
+    s = score(report, land_base(setup, audit(deck)), round_)
+    return s, (mark_measurable(report["card_impact"], setup) if impact else None)
+
+
 def run_scorecard(decks: list[ResolvedDeck], goal: dict, *, bracket: int, combos=(),
                   games: int = DEFAULT_GAMES, turns: int = DEFAULT_TURN_CAP, seed: int = 1,
                   disruption: bool = True, confirm_games: int = CONFIRM_GAMES,
@@ -253,11 +265,8 @@ def run_scorecard(decks: list[ResolvedDeck], goal: dict, *, bracket: int, combos
                         [round_])
 
     def run(deck: ResolvedDeck, n: int):
-        report = simulate(deck, goal, games=n, turn_cap=turns, seed=seed,
-                          disruption=disruption, impact_round=round_)
-        setup = prepare(deck, goal)
-        return (score(report, land_base(setup, audit(deck)), round_),
-                mark_measurable(report["card_impact"], setup))
+        return score_deck(deck, goal, games=n, seed=seed, round_=round_, turns=turns,
+                          disruption=disruption, impact=True)
 
     if len(decks) == 1:
         s, impact = run(decks[0], games)
