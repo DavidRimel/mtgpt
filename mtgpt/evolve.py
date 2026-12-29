@@ -14,15 +14,18 @@ import multiprocessing
 import os
 import random
 import statistics
+import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 
+from .errors import MtgptError
 from .goal import GoalError
 from .goldfish.engine import DEFAULT_TURN_CAP, prepare
 from .models import Card, ResolvedDeck
 from .roles import load_roles
-from .scorecard import (KEEP_MARGIN, floors, legality, run_scorecard, score_deck,
+from .scorecard import (KEEP_MARGIN, floors, legality, score_deck,
                         target_round, verdict)
 
 Genome = tuple[tuple[str, int], ...]
@@ -104,6 +107,43 @@ def _pack(counts: Counter) -> Genome:
 #: whose pool threads are running when children start.
 MP_CONTEXT = multiprocessing.get_context("spawn")
 
+#: Fresh pools tried after a worker dies before the run gives up.
+POOL_RETRIES = 3
+
+
+class WorkerCrash(MtgptError):
+    """Worker processes kept dying; the run stopped rather than lose results."""
+
+
+def run_tasks(fn, args: list[tuple], workers: int) -> list:
+    """`fn(*a)` for every `a`, in order, on `workers` processes (inline for 1).
+
+    A worker can die mid-task: seen as segfaults under heavy parallel load,
+    never in one process, and never reproducible from the dead task's input.
+    The sim is deterministic, so the dead pool's unfinished tasks are rerun on
+    a fresh pool; finished results are kept."""
+    if workers <= 1:
+        return [fn(*a) for a in args]
+    results: dict[int, object] = {}
+    todo = list(range(len(args)))
+    for _ in range(POOL_RETRIES + 1):
+        with ProcessPoolExecutor(max_workers=min(workers, len(todo)) or 1,
+                                 mp_context=MP_CONTEXT) as pool:
+            futures = {i: pool.submit(fn, *args[i]) for i in todo}
+            for i, future in futures.items():
+                try:
+                    results[i] = future.result()
+                except BrokenProcessPool:
+                    pass
+        todo = [i for i in range(len(args)) if i not in results]
+        if not todo:
+            return [results[i] for i in range(len(args))]
+        print(f"evolve: a worker died; rerunning {len(todo)} unfinished task(s) on a fresh pool",
+              file=sys.stderr)
+    raise WorkerCrash(f"workers kept dying; {len(todo)} task(s) unfinished after "
+                      f"{POOL_RETRIES + 1} pools. Rerun with --workers 1.")
+
+
 #: Draws per child slot before the slot is given up (all failed the gates).
 CHILD_TRIES = 20
 
@@ -128,6 +168,11 @@ class Settings:
 def _score_task(deck, goal, games, seed, round_, turns, disruption) -> dict:
     return score_deck(deck, goal, games=games, seed=seed, round_=round_, turns=turns,
                       disruption=disruption)[0]
+
+
+def _confirm_task(deck, goal, games, seed, round_, turns, disruption):
+    return score_deck(deck, goal, games=games, seed=seed, round_=round_, turns=turns,
+                      disruption=disruption, impact=True)
 
 
 def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: int,
@@ -163,15 +208,11 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
             gates[g] = good
         return gates[g]
 
-    def evaluate(genomes, games, executor):
+    def evaluate(genomes, games):
         todo = [g for g in dict.fromkeys(genomes) if (g, games) not in cache]
         args = [(deck_of(g), goal, games, st.seed, round_, st.turns, st.disruption)
                 for g in todo]
-        if executor is None:
-            results = [_score_task(*a) for a in args]
-        else:
-            results = list(executor.map(_score_task, *zip(*args))) if args else []
-        for g, r in zip(todo, results):
+        for g, r in zip(todo, run_tasks(_score_task, args, workers)):
             cache[(g, games)] = r
 
     def rank(g: Genome, games: int):
@@ -184,78 +225,74 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
         return max(rng.sample(pool, min(st.tournament, len(pool))),
                    key=lambda g: rank(g, st.race_games))
 
-    executor = (ProcessPoolExecutor(max_workers=workers, mp_context=MP_CONTEXT)
-                if workers > 1 else None)
-    try:
-        population = list(dict.fromkeys([start_g, *(g for g in seeds if passes(g))]))
-        elites: list[Genome] = []
-        history, best, stalled = [], None, 0
-        rejected = 0
-        breeders = [start_g]
-        for generation in range(st.generations):
-            while len(population) < st.population:
-                child = None
-                for _ in range(CHILD_TRIES):
-                    if generation and rng.random() < 0.5 and len(breeders) > 1:
-                        cand = crossover(tournament(breeders), tournament(breeders),
-                                         cards=cards, rng=rng)
-                    else:
-                        cand = mutate(tournament(breeders), gene_pool=gene_pool,
-                                      locked=locked, cards=cards, rng=rng,
-                                      swaps=rng.choice([1, 1, 2, 3]))
-                    if cand not in population and passes(cand):
-                        child = cand
-                        break
-                    rejected += 1
-                if child is None:
+    population = list(dict.fromkeys([start_g, *(g for g in seeds if passes(g))]))
+    elites: list[Genome] = []
+    history, best, stalled = [], None, 0
+    rejected = 0
+    breeders = [start_g]
+    for generation in range(st.generations):
+        while len(population) < st.population:
+            child = None
+            for _ in range(CHILD_TRIES):
+                if generation and rng.random() < 0.5 and len(breeders) > 1:
+                    cand = crossover(tournament(breeders), tournament(breeders),
+                                     cards=cards, rng=rng)
+                else:
+                    cand = mutate(tournament(breeders), gene_pool=gene_pool,
+                                  locked=locked, cards=cards, rng=rng,
+                                  swaps=rng.choice([1, 1, 2, 3]))
+                if cand not in population and passes(cand):
+                    child = cand
                     break
-                population.append(child)
+                rejected += 1
+            if child is None:
+                break
+            population.append(child)
 
-            evaluate(population, st.screen_games, executor)
-            screened = sorted(population, key=lambda g: rank(g, st.screen_games), reverse=True)
-            racers = list(dict.fromkeys(
-                [start_g, *elites, *screened[:math.ceil(len(screened) / 3)]]))
-            evaluate(racers, st.race_games, executor)
-            raced = sorted(racers, key=lambda g: rank(g, st.race_games), reverse=True)
-            top = cache[(raced[0], st.race_games)]["primary"] or 0.0
-            history.append({
-                "generation": generation, "best": top,
-                "median": statistics.median(cache[(g, st.screen_games)]["primary"] or 0.0
-                                            for g in population),
-                "evaluated": len(population), "rejected": rejected})
-            if progress:
-                progress(f"generation {generation}: best {top:.3f}, "
-                         f"{len(population)} decks, {rejected} rejected")
-            rejected = 0
-            if best is None or top >= best + KEEP_MARGIN:
-                best, stalled = top, 0
-            else:
-                stalled += 1
-                if stalled >= st.stall:
-                    break
-            elites = raced[:st.elites]
-            breeders = raced
-            population = list(elites)
-    finally:
-        if executor is not None:
-            executor.shutdown()
+        evaluate(population, st.screen_games)
+        screened = sorted(population, key=lambda g: rank(g, st.screen_games), reverse=True)
+        racers = list(dict.fromkeys(
+            [start_g, *elites, *screened[:math.ceil(len(screened) / 3)]]))
+        evaluate(racers, st.race_games)
+        raced = sorted(racers, key=lambda g: rank(g, st.race_games), reverse=True)
+        top = cache[(raced[0], st.race_games)]["primary"] or 0.0
+        history.append({
+            "generation": generation, "best": top,
+            "median": statistics.median(cache[(g, st.screen_games)]["primary"] or 0.0
+                                        for g in population),
+            "evaluated": len(population), "rejected": rejected})
+        if progress:
+            progress(f"generation {generation}: best {top:.3f}, "
+                     f"{len(population)} decks, {rejected} rejected")
+        rejected = 0
+        if best is None or top >= best + KEEP_MARGIN:
+            best, stalled = top, 0
+        else:
+            stalled += 1
+            if stalled >= st.stall:
+                break
+        elites = raced[:st.elites]
+        breeders = raced
+        population = list(elites)
 
     everyone = sorted((g for (g, n) in cache if n == st.race_games and g != start_g),
                       key=lambda g: rank(g, st.race_games), reverse=True)
+    tops = everyone[:st.finalists]
+    fresh = run_tasks(_confirm_task, [(deck_of(g), goal, st.confirm_games, st.seed + 1000,
+                                       round_, st.turns, st.disruption)
+                                      for g in [start_g, *tops]], workers) if tops else []
+    start_fresh = fresh[0][0] if fresh else None
     finalists = []
-    for g in everyone[:st.finalists]:
-        judged = run_scorecard([start, deck_of(g)], goal, bracket=bracket, combos=combos,
-                               games=st.confirm_games, seed=st.seed + 1000,
-                               confirm_games=st.confirm_games, roles=roles)
+    for g, (mine, impact) in zip(tops, fresh[1:]):
         start_c, mine_c = Counter(dict(start_g)), Counter(dict(g))
         finalists.append({
             "genome": g,
             "swaps": {"in": sorted((mine_c - start_c).elements()),
                       "out": sorted((start_c - mine_c).elements())},
             "search_primary": cache[(g, st.race_games)]["primary"],
-            "fresh_primary": judged.get("after", {}).get("primary"),
-            "verdict": judged["verdict"]["verdict"],
-            "impact": judged.get("card_impact"),
+            "fresh_primary": mine["primary"],
+            "verdict": verdict(start_fresh, mine)["verdict"],
+            "impact": impact,
         })
     keeps = [i for i, f in enumerate(finalists) if f["verdict"] == "keep"]
     winner = max(keeps, key=lambda i: finalists[i]["fresh_primary"] or 0.0) if keeps else None

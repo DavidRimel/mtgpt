@@ -225,3 +225,36 @@ def test_api_evolve_refuses_without_goal_json(project):
 def test_workers_are_spawned_not_forked():
     """Workers start from a clean interpreter, not a fork of a threaded parent."""
     assert ev.MP_CONTEXT.get_start_method() == "spawn"
+
+
+def test_a_dead_worker_is_replaced_and_its_tasks_rerun(tmp_path):
+    from crashy import square_or_die
+    flag = str(tmp_path / "died")
+    args = [(flag, x) for x in range(6)]
+    out = ev.run_tasks(square_or_die, args, workers=2)
+    assert out == [x * x for x in range(6)]
+    assert (tmp_path / "died").exists()
+
+
+def test_a_dead_worker_is_reported(tmp_path, capsys):
+    from crashy import square_or_die
+    ev.run_tasks(square_or_die, [(str(tmp_path / "f"), x) for x in range(4)], workers=2)
+    assert "worker died" in capsys.readouterr().err
+
+
+def test_a_worker_that_keeps_dying_gives_up_with_a_clear_error(tmp_path, monkeypatch):
+    from crashy import square_or_die
+    monkeypatch.setattr(ev, "POOL_RETRIES", 0)
+    with pytest.raises(ev.WorkerCrash, match="1 task"):
+        ev.run_tasks(square_or_die, [(str(tmp_path / "f"), 3)], workers=2)
+
+
+def test_confirmation_matches_run_scorecard():
+    from mtgpt import scorecard as sc
+    out = run_search(generations=2, finalists=2)
+    for f in out["finalists"]:
+        d = ev.build_deck(f["genome"], SLOW.commanders, ALL)
+        judged = sc.run_scorecard([SLOW, d], FAST_GOAL, bracket=3, games=200, seed=1001,
+                                  confirm_games=200)
+        assert f["verdict"] == judged["verdict"]["verdict"]
+        assert f["fresh_primary"] == judged["after"]["primary"]
