@@ -10,6 +10,7 @@ docs/superpowers/specs/2026-12-29-evolve-tuner-design.md.
 from __future__ import annotations
 
 import math
+import multiprocessing
 import os
 import random
 import statistics
@@ -99,6 +100,10 @@ def _pack(counts: Counter) -> Genome:
 
 # --- search ------------------------------------------------------------------
 
+#: Workers start from a clean interpreter rather than a fork of the parent,
+#: whose pool threads are running when children start.
+MP_CONTEXT = multiprocessing.get_context("spawn")
+
 #: Draws per child slot before the slot is given up (all failed the gates).
 CHILD_TRIES = 20
 
@@ -179,7 +184,8 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
         return max(rng.sample(pool, min(st.tournament, len(pool))),
                    key=lambda g: rank(g, st.race_games))
 
-    executor = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
+    executor = (ProcessPoolExecutor(max_workers=workers, mp_context=MP_CONTEXT)
+                if workers > 1 else None)
     try:
         population = list(dict.fromkeys([start_g, *(g for g in seeds if passes(g))]))
         elites: list[Genome] = []

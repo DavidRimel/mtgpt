@@ -95,9 +95,11 @@ pre-scan the candidates. Then `project stage <slug> tune`.
 ## Stage 3 — tune
 
 Follow `references/tuning-loop.md`: pass `--roles decks/<slug>/roles.json` to every
-`scorecard` and show the role table in reports. Baseline `scorecard` (record it with `project best ... --primary`; re-score and re-record whenever `goal.json` changes), then one swap at a time — save,
-judge against the best version, act on the verdict, log it — with a checkpoint after 10
-swaps or 3 non-keeps in a row. The user chooses continue, change direction, or stop.
+`scorecard` and show the role table in reports. Baseline `scorecard` (record it with `project best ... --primary`; re-score and re-record whenever `goal.json` changes).
+Then tune in **evolve cycles** (`tuning-loop.md`, Evolve cycles): write `pool.json`, run
+`evolve`, pilot 5 games of its best list, research fixes for what went wrong into the
+pool, and checkpoint with the user after every cycle (show the cards you tagged
+`goal_like`). The one-swap loop remains for swaps the user asks for by name.
 
 ## Finishing
 

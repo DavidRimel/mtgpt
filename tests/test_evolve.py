@@ -220,3 +220,8 @@ def test_api_evolve_refuses_without_goal_json(project):
     (project / "oxen" / "goal.json").unlink()
     with pytest.raises(PoolError, match="goal.json"):
         api.evolve(project, "oxen", settings=ev.Settings(**TINY))
+
+
+def test_workers_are_spawned_not_forked():
+    """Workers start from a clean interpreter, not a fork of a threaded parent."""
+    assert ev.MP_CONTEXT.get_start_method() == "spawn"

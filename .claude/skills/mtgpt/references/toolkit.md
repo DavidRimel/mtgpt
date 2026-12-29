@@ -4,7 +4,7 @@ Build and tune Commander decks on verified data: twenty-six independently
 callable operations (`card`, `search`, `find`, `cross-check`, `classify`, `import`, `read`, `validate`,
 `audit`, `bracket`, `report`, `compare`, `synergy`, `themes`, `combos`, `card-combos`,
 `suggest`, `goldfish`, `goldfish-compare`, `goldfish-new`, `goldfish-step`,
-`goldfish-scan`, `card-rule`, `scorecard`, `project`, `card-rule-merge`).
+`goldfish-scan`, `card-rule`, `scorecard`, `evolve`, `project`, `card-rule-merge`).
 See `python3 -m mtgpt.cli --help` for the full list.
 
 Every deck operation takes its list from `--file`, `--stdin`, or `--url` (an

@@ -83,6 +83,38 @@ log the rejection and number the next try as the next version.
    version's scorecard against the round's starting one, the kept swaps and why,
    the piloted games' takeaways, sim gaps hit; ask continue, change direction, or stop.
 
+## Evolve cycles
+
+The default way to tune. One cycle:
+
+1. **Pool.** Keep `decks/<slug>/pool.json` in step with `research.md`:
+
+       {"candidates": [{"name": "Tempered Steel", "roles": ["anthem"],
+                        "goal_like": "Anointed Procession", "note": "why"}],
+        "locked": ["Kindred Discovery"]}
+
+   Names are Scryfall-exact. `roles` tag the card for `roles.json` floors. `goal_like` names a
+   card **already in `goal.json`** that the candidate plays like; evolve adds the candidate
+   wherever that card appears, so the sim casts and tutors it as an engine (without it the
+   card plays as filler). Tag `goal_like` yourself and show the user every tag at the
+   checkpoint (user's rule). `locked` cards are never cut. Every pool card must pass
+   `goldfish-scan` (no `needs_review`): scan `pool` cards with the deck before the run.
+2. **Run.** `python3 -m mtgpt.cli evolve --project <slug>` (defaults: population 32,
+   20 generations, stop after 5 without a 1.5-point gain, all cores but two). Each
+   generation screens new versions at 500 games, races the top third to 2000, keeps the
+   best 4, and breeds the rest by swaps and crossover; the top 3 are then judged against
+   the start at 3000 games on fresh seeds. Only a `keep` is saved, as the next version
+   (log note `evolve <run-id>: +in −out`); make it best with `project best` after the pilot.
+   Results: `decks/<slug>/evolve/<run-id>/run.json`. The next run seeds from its finalists.
+3. **Pilot 5 games** of the run's best list (the saved winner, else the top finalist) with
+   `goldfish-new` / `goldfish-step`. Note how it plays and where it fails (`project log`).
+4. **Grow the pool.** Research cards that fix those failures (`references/research.md`),
+   scan them, record card rules, and add them to `pool.json` and `research.md`.
+5. **Checkpoint.** Report the generation curve, finalists' verdicts and swaps, the pilot
+   notes, and the `goal_like` tags added. The user chooses continue, change direction, or stop.
+
+This replaces "pilot every 10 versions": every cycle pilots.
+
 ## Finishing
 
 1. Land pass: swap tapped lands for untapped ones of the same colors (and fix
