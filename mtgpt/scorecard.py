@@ -21,7 +21,8 @@ from .models import ResolvedDeck, Severity
 from .validate import validate
 
 #: Wins by this round are the primary metric when the goal names none.
-DEFAULT_TARGET_ROUND = {1: 7, 2: 7, 3: 5, 4: 4, 5: 3}
+#: WotC's setup turns per bracket (December 2026); Unlimited states none, so 3.
+DEFAULT_TARGET_ROUND = {1: 9, 2: 8, 3: 7, 4: 5, 5: 3}
 
 #: Target levels that name a weakness: metric -> (direction, level).
 LEVELS = {
@@ -172,7 +173,7 @@ def floors(before: ResolvedDeck, after: ResolvedDeck, bracket: int, combos=(),
     A category (lands, ramp, draw, removal, wipes, protection) may not drop
     below its audit band's minimum — unless it was already there and the swap
     does not lower it further. A bracket error `before` did not have rejects;
-    a new bracket warning (a two-card combo at bracket 3) is passed through.
+    a new bracket warning (a second extra-turn card) is passed through.
     `combos` are the commander's Spellbook combos cached at research time.
     With the deck's `roles`, a custom role may not drop below its minimum
     either, and an untagged added card is a warning.
@@ -233,8 +234,8 @@ def _magnitude(code: str, report, assembled: tuple[dict, ...]) -> int:
         return len(report.mass_land_denial)
     if code == "extra_turns":
         return len(report.extra_turns)
-    if code == "tutor_density":
-        return report.tutor_count
+    if code == "fast_mana":
+        return len(report.fast_mana)
     if code == "two_card_combo":
         return sum(1 for c in assembled if c.get("card_count") == 2)
     return 0

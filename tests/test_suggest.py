@@ -293,6 +293,40 @@ def test_game_changer_budget_is_consumed_across_suggestions():
     assert len(gc_suggested) == 1, gc_suggested
 
 
+def test_a_fast_mana_game_changer_is_excluded_at_bracket_three():
+    """Clash allows three Game Changers but none from Permanent Fast Mana.
+
+    The fast-mana check goes by name, so a draw-shaped card named Mana Vault
+    stands in here: it fills the draw gap and is under the Game Changer
+    budget, so only the fast-mana rule can drop it.
+    """
+    text = (FIXTURES / "sample_deck.txt").read_text()
+    vault = _card_json(
+        "Mana Vault", cmc=1.0, mana_cost="{1}", color_identity=[],
+        type_line="Artifact", oracle_text="{T}: Draw a card.",
+    )
+    payload = _edhrec_payload(
+        {"name": "Mana Vault", "synergy": 0.9, "num_decks": 90, "potential_decks": 100},
+        {"name": "Rhystic Study", "synergy": 0.8, "num_decks": 80, "potential_decks": 100},
+    )
+    client = ScryfallClient(
+        transport=FakeTransport(
+            load("collection_sample_deck.json"),
+            {"data": [], "has_more": False},
+            {"data": [vault, _RHYSTIC_STUDY], "not_found": []},
+            {"data": [{"object": "card", "name": "Mana Vault"},
+                      {"object": "card", "name": "Rhystic Study"}], "has_more": False},
+        ),
+        sleep=lambda _: None,
+    )
+    result = api.suggest_additions(
+        text, target=3, limit=20, client=client, edhrec_client=FakeEdhrec(payload)
+    )
+    names = [s["name"] for s in result["suggestions"]]
+    assert "Mana Vault" not in names
+    assert "Rhystic Study" in names
+
+
 def test_an_off_colour_candidate_is_excluded():
     """The shipped colour test passed even with the filter deleted, because
     EDHREC only recommends on-colour cards for the fixture it used. Inject an

@@ -145,7 +145,7 @@ Commander Spellbook data the plain `bracket`/`report` calls don't fetch.
 **Do not claim a deck is bracket-legal while that line is present.** Add
 `--combos` (report only; slower — roughly one Spellbook request per distinct
 card, about 7 seconds for a 100-card deck) when the combo rule actually
-matters, e.g. for brackets 1-3 where two-card infinites are excluded.
+matters, e.g. for brackets 1-3 where two-card infinites are an error.
 
 ### Explore a commander before building
 

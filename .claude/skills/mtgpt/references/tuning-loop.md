@@ -33,7 +33,7 @@ short colors, `weaknesses` (worst first), and `card_impact` per card.
 
 Close calls (primary moved < 3 points) are re-run at 3000 games automatically;
 `games` in the output says which count the verdict used. Bracket warnings (a
-two-card combo at bracket 3) come back under `floors.warnings`: mention them.
+second extra-turn card at brackets 1–3) come back under `floors.warnings`: mention them.
 
 ## Choosing the cut
 

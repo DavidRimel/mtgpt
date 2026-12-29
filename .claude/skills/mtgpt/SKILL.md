@@ -53,7 +53,7 @@ then use `python3.12` wherever this skill says `python3`. Do not continue on an 
    propose fixes, and with the user's OK `project save` the fixed list.
 5. **Goal:** ask the win state and the commander's thing; write `decks/<slug>/goal.json`
    (`references/goldfish.md`). Add `"target_round"` only if the user wants other than the
-   bracket default (1–2 → 7, 3 → 5, 4 → 4, 5 → 3). Show it; confirm. Combat is walled
+   bracket default (WotC's setup turns: 1 → 9, 2 → 8, 3 → 7, 4 → 5, 5 → 3). Show it; confirm. Combat is walled
    from turn 4 by default (only evasion connects; menace through 6) — the user's own rule.
 6. **Roles:** the user tags cards by role in Moxfield. When the deck came from Moxfield,
    read its `authorTags` (same api2 v3 JSON as the list) and write the list with tags
