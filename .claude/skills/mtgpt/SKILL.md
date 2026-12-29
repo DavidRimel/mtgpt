@@ -27,6 +27,12 @@ then use `python3.12` wherever this skill says `python3`. Do not continue on an 
 5. **Commander Spellbook: look up the commander only** (`card-combos "<commander>"`).
    Never submit a deck to any site.
 6. **Goldfish numbers compare versions; they do not predict real games.** Say so in every report.
+7. **Review every code change with ponytail.** After writing or changing engine code
+   (`mtgpt/`, `tests/`), and before committing it, run the `ponytail:ponytail-review` skill
+   on the change. Fix its must-fix findings, and report the rest to the user. If the
+   ponytail plugin is not installed, say so and ask the user to install it
+   (`claude plugin marketplace add DietrichGebert/ponytail`, then
+   `claude plugin install ponytail@ponytail`).
 
 ## Start of every session
 
