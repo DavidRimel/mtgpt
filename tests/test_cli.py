@@ -19,7 +19,7 @@ def test_every_subcommand_is_registered():
         "validate", "audit", "bracket", "report", "compare", "synergy", "themes",
         "combos", "card-combos", "suggest",
         "goldfish", "goldfish-compare", "goldfish-new", "goldfish-step", "scorecard",
-        "goldfish-scan", "card-rule", "card-rule-merge", "project",
+        "goldfish-scan", "card-rule", "card-rule-merge", "project", "evolve",
     }
 
 
@@ -665,3 +665,20 @@ def test_project_tags_import_and_export_commands(tmp_path, capsys):
     assert code == 0 and out["data"]["new_roles"] == ["ramp"]
     code, out = run_project(capsys, "export", "hapatra", "--root", root)
     assert code == 0 and "1 Sol Ring #ramp" in out["data"]["text"]
+
+
+def test_cli_evolve_parses_and_calls_api(monkeypatch, capsys, tmp_path):
+    seen = {}
+
+    def fake(root, slug, **kw):
+        seen.update(root=root, slug=slug, **kw)
+        return {"winner": None, "saved": None}
+
+    monkeypatch.setattr(cli.api, "evolve", fake)
+    assert cli.main(["evolve", "--project", "oxen", "--root", str(tmp_path),
+                     "--population", "10", "--generations", "3", "--workers", "2",
+                     "--from", "v4"]) == 0
+    assert seen["slug"] == "oxen" and seen["from_version"] == "v4"
+    s = seen["settings"]
+    assert (s.population, s.generations, s.workers, s.stall) == (10, 3, 2, 5)
+    assert json.loads(capsys.readouterr().out)["data"]["saved"] is None

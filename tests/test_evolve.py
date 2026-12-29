@@ -129,3 +129,94 @@ def test_same_seed_same_result():
 def test_workers_two_matches_workers_one():
     short = dict(generations=2, finalists=1, confirm_games=60)
     assert run_search(workers=2, **short)["finalists"] == run_search(workers=1, **short)["finalists"]
+
+
+# --- api.evolve ----------------------------------------------------------------
+
+import json
+
+import pytest
+
+from mtgpt import api, projects
+from mtgpt.models import ResolvedDeck
+from mtgpt.pool import PoolError
+from simdeck import commander
+
+START_TEXT = ("Commander\n1 Test Commander\n\nDeck\n"
+              + "".join(f"1 {c.name}\n" for c in (*OXEN[:8], *ROCKS[8:])) + "37 Forest\n")
+
+
+def fake_resolved(text, client):
+    cmdrs, cards, section = [], [], "deck"
+    for line in text.splitlines():
+        line = line.strip()
+        if line.lower() in ("commander", "deck"):
+            section = line.lower()
+            continue
+        if not line:
+            continue
+        qty, name = line.split(" ", 1)
+        if section == "commander":
+            cmdrs.append(commander())
+        else:
+            cards.append((int(qty), ALL[name]))
+    return ResolvedDeck(commanders=tuple(cmdrs), cards=tuple(cards))
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "_resolved", fake_resolved)
+    monkeypatch.setattr(api, "_client", lambda c: None)
+    monkeypatch.setattr("mtgpt.card_rules.scan", lambda deck, goal=None: {"needs_review": []})
+    projects.create(tmp_path, "Oxen", START_TEXT, bracket=3)
+    folder = tmp_path / "oxen"
+    (folder / "goal.json").write_text(json.dumps(FAST_GOAL))
+    (folder / "pool.json").write_text(json.dumps(
+        {"candidates": [{"name": n} for n in OX_POOL], "locked": []}))
+    return tmp_path
+
+
+def test_api_evolve_refuses_without_pool_json(project):
+    (project / "oxen" / "pool.json").unlink()
+    with pytest.raises(PoolError, match="pool.json"):
+        api.evolve(project, "oxen", settings=ev.Settings(**TINY))
+
+
+def test_api_evolve_refuses_needs_review_pool_cards(project, monkeypatch):
+    monkeypatch.setattr("mtgpt.card_rules.scan",
+                        lambda deck, goal=None: {"needs_review": ["Ox 9"]})
+    with pytest.raises(PoolError, match="Ox 9"):
+        api.evolve(project, "oxen", settings=ev.Settings(**TINY))
+
+
+def test_api_evolve_writes_run_json_and_saves_only_on_keep(project):
+    out = api.evolve(project, "oxen", settings=ev.Settings(**(TINY | {"generations": 4})))
+    run = json.loads((project / "oxen" / "evolve" / out["run_id"] / "run.json").read_text())
+    assert run["from"] == "v1" and len(run["generations"]) == len(out["generations"])
+    assert out["winner"] is not None and out["saved"] == "v2"
+    saved = (project / "oxen" / "v2.txt").read_text()
+    assert saved.startswith("Commander\n1 Test Commander\n")
+    assert "evolve " + out["run_id"] in (project / "oxen" / "log.md").read_text()
+
+
+def test_api_evolve_saves_nothing_without_a_keep(project):
+    (project / "oxen" / "pool.json").write_text(json.dumps({"candidates": []}))
+    out = api.evolve(project, "oxen", settings=ev.Settings(**(TINY | {"generations": 1})))
+    assert out["saved"] is None
+    assert projects.versions(project, "oxen") == ["v1"]
+
+
+def test_api_evolve_seeds_from_the_last_runs_finalists(project, monkeypatch):
+    first = api.evolve(project, "oxen", settings=ev.Settings(**(TINY | {"generations": 2})))
+    seen = {}
+    real = ev.search
+    monkeypatch.setattr(ev, "search", lambda *a, **kw: seen.update(kw) or real(*a, **kw))
+    api.evolve(project, "oxen", from_version="v1",
+               settings=ev.Settings(**(TINY | {"generations": 1})))
+    assert seen["seeds"] == tuple(tuple(map(tuple, f["genome"])) for f in first["finalists"])
+
+
+def test_api_evolve_refuses_without_goal_json(project):
+    (project / "oxen" / "goal.json").unlink()
+    with pytest.raises(PoolError, match="goal.json"):
+        api.evolve(project, "oxen", settings=ev.Settings(**TINY))

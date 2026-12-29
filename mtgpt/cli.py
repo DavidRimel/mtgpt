@@ -185,6 +185,15 @@ def build_parser() -> argparse.ArgumentParser:
     score_cmd.add_argument("--roles", help="The deck's roles.json: custom roles join the floors")
     _add_goldfish_options(score_cmd, games=True)
 
+    evolve_cmd = sub.add_parser(
+        "evolve", help="Genetic search with races over the project's pool.json")
+    evolve_cmd.add_argument("--project", required=True, help="The project's slug")
+    evolve_cmd.add_argument("--root", default=str(projects.DEFAULT_ROOT))
+    evolve_cmd.add_argument("--from", dest="from_version", help="Start version (default: best)")
+    for flag in ("population", "generations", "stall", "workers", "seed"):
+        evolve_cmd.add_argument(f"--{flag}", type=int)
+    evolve_cmd.add_argument("--no-disruption", action="store_true")
+
     scan = sub.add_parser("goldfish-scan", help="How the sim models every card; what needs review")
     src = scan.add_mutually_exclusive_group()
     src.add_argument("--file")
@@ -574,6 +583,16 @@ def main(argv: list[str] | None = None, client: ScryfallClient | None = None) ->
             _emit(command, api.goldfish_scan(text, goal, client=client))
         elif command == "scorecard":
             return _scorecard(args, command, client)
+        elif command == "evolve":
+            from .evolve import Settings
+            chosen = {k: getattr(args, k) for k in
+                      ("population", "generations", "stall", "workers", "seed")
+                      if getattr(args, k) is not None}
+            settings = Settings(**chosen, disruption=not args.no_disruption)
+            _emit(command, api.evolve(Path(args.root), args.project,
+                                      from_version=args.from_version, settings=settings,
+                                      client=client,
+                                      progress=lambda line: print(line, file=sys.stderr)))
         elif command.startswith("goldfish"):
             return _goldfish(args, command, client)
         elif command == "combos":

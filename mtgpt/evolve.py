@@ -41,6 +41,13 @@ def build_deck(genome: Genome, commanders, cards: dict[str, Card], *,
                         game_changers_available=game_changers_available)
 
 
+def genome_text(commanders, genome: Genome) -> str:
+    """The genome as a decklist a project version can hold."""
+    lines = ["Commander", *(f"1 {c.name}" for c in commanders), "", "Deck",
+             *(f"{qty} {name}" for name, qty in genome)]
+    return "\n".join(lines) + "\n"
+
+
 def mutate(genome: Genome, *, gene_pool: tuple[str, ...], locked: frozenset[str],
            cards: dict[str, Card], rng: random.Random, swaps: int) -> Genome:
     """`swaps` one-for-one swaps: cut a non-locked card, add a gene-pool card of
