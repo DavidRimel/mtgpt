@@ -107,3 +107,72 @@ def test_team_pump_on_cast_pumps_every_creature():
     s = game(on_board=["Djinn", "Bear"], hand=["Opt"],
              engine={"Djinn": {"team_pump_on_cast": 1}})
     assert attack_after(s, "Opt") == (4 + 1) + (2 + 1)
+
+
+# --- Spell timing: hold cheap spells until something can attack --------------
+
+from mtgpt.goldfish.policy import choose
+
+ICONO = card("Iconoclast", "Creature — Human Monk", "", mana_cost="{U}{R}", power=2.0,
+             identity="UR")
+
+
+def timing_game(*, on_board, hand, lands=3, engine=None, sick=(), deck_extra=()):
+    spells = (SWIFT, BEAR, OPT, OPT2, ICONO, *deck_extra)
+    deck = ResolvedDeck(commanders=(BRIA,),
+                        cards=tuple((1, s) for s in spells) + ((99 - len(spells), PRISM),))
+    goal = {"archetype": "custom", "thing": "commander", "win": NEVER, "engine": engine or {}}
+    s = rigged(source=deck, land="Prism Land", goal=goal, lands_in_play=lands,
+               hand=hand, on_board=on_board)
+    for perm in s.battlefield:
+        perm.entered = s.turn_index if perm.name in sick else -1
+    return s
+
+
+def test_a_prowess_deck_holds_a_cantrip_when_nothing_can_attack():
+    assert choose(timing_game(on_board=[], hand=["Opt"])) == {"pass": True}
+
+
+def test_it_casts_the_cantrip_once_a_creature_can_attack():
+    assert choose(timing_game(on_board=["Swiftspear"], hand=["Opt"])) == {"cast": "Opt"}
+
+
+def test_a_summoning_sick_creature_does_not_count():
+    s = timing_game(on_board=["Bear"], hand=["Opt"], sick=("Bear",))
+    assert choose(s) == {"pass": True}
+
+
+def test_short_on_lands_it_casts_the_cantrip_to_dig():
+    assert choose(timing_game(on_board=[], hand=["Opt"], lands=2)) == {"cast": "Opt"}
+
+
+def test_a_spell_triggered_token_maker_makes_the_spell_worth_casting():
+    s = timing_game(on_board=["Iconoclast"], hand=["Opt"], sick=("Iconoclast",),
+                    engine={"Iconoclast": {"on": "noncreature_cast", "tokens": 1}})
+    assert choose(s) == {"cast": "Opt"}
+
+
+def test_a_deck_without_spell_engines_casts_as_before():
+    plain = card("Plain Swift", "Creature — Human", "", mana_cost="{R}", power=1.0, identity="R")
+    deck = ResolvedDeck(commanders=(card("Plain Commander", "Legendary Creature — Human", "",
+                                         mana_cost="{2}{U}{R}", power=3.0, identity="UR"),),
+                        cards=((1, plain), (1, OPT), (97, PRISM)))
+    goal = {"archetype": "custom", "thing": "commander", "win": NEVER}
+    s = rigged(source=deck, land="Prism Land", goal=goal, lands_in_play=3, hand=["Opt"])
+    assert choose(s) == {"cast": "Opt"}
+
+
+def test_every_game_state_field_survives_a_pilot_save():
+    """Pilot mode saves the state to JSON between actions; a field left out of
+    to_dict/from_dict is silently reset (Bria's unblockable grants were)."""
+    import dataclasses
+    from mtgpt.goldfish.engine import GameState, from_dict, to_dict
+    s = game(on_board=["Bria, Riptide Rogue", "Swiftspear"], hand=["Opt"],
+             engine={"Bria, Riptide Rogue": BRIA_RULE})
+    s = apply(s, {"cast": "Opt"})
+    assert s.unblockable_grants == 1 and s.spell_engine
+    back = from_dict(to_dict(s))
+    skip = {"cards", "goal", "rng", "dice", "lookahead_cache", "log"}
+    for f in dataclasses.fields(GameState):
+        if f.name not in skip:
+            assert getattr(back, f.name) == getattr(s, f.name), f.name

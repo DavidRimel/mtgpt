@@ -2683,6 +2683,8 @@ def to_dict(s: GameState) -> dict:
         "last_army_connected": s.last_army_connected,
         "double_strike": s.double_strike,
         "combat_treasures": s.combat_treasures,
+        "unblockable_grants": s.unblockable_grants,
+        "spell_engine": s.spell_engine,
         "pending_tutor": s.pending_tutor,
         "pending_put_back": s.pending_put_back,
         "loss_by": s.loss_by,
@@ -2787,6 +2789,8 @@ def _from_dict(data: dict) -> GameState:
     plain["last_army_connected"] = data.get("last_army_connected", 0)
     plain["double_strike"] = data.get("double_strike", False)
     plain["combat_treasures"] = data.get("combat_treasures", False)
+    plain["unblockable_grants"] = data.get("unblockable_grants", 0)
+    plain["spell_engine"] = data.get("spell_engine", False)
     plain["commander_casts"] = data.get("commander_casts", 0)
     plain["graveyard_cast_used"] = data.get("graveyard_cast_used", False)
     plain["once_fired"] = data.get("once_fired", [])
