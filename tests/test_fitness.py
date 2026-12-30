@@ -49,3 +49,37 @@ def test_a_game_won_early_counts_full_progress():
 def test_no_threshold_means_no_progress():
     g = dict(FAST, win={"commander_damage": 21})
     assert simulate(deck(BEAR, lands=37), g, games=5, seed=1)["win"]["progress_by_round"] is None
+
+
+BASE = {"primary": 0.2, "progress": 0.5, "mulligan": 0.3, "on_curve": 0.9, "covered": 0.4,
+        "protection_stopped": 0.6, "win_after_event": 0.1, "opponent_loss": 0.2,
+        "short_colors": []}
+
+
+def test_fitness_is_the_weighted_sum():
+    expected = (0.30 * 0.2 + 0.25 * 0.5 + 0.10 * 0.7 + 0.10 * 0.9 + 0.10 * 0.4
+                + 0.10 * 0.6 + 0.05 * 0.1 - 0.10 * 0.2)
+    assert sc.fitness(BASE) == pytest.approx(expected)
+
+
+def test_a_missing_metric_gives_its_weight_to_wins():
+    no_progress = dict(BASE, progress=None)
+    expected = sc.fitness(BASE) - 0.25 * 0.5 + 0.25 * 0.2
+    assert sc.fitness(no_progress) == pytest.approx(expected)
+
+
+def test_goal_weights_override_the_defaults():
+    only_wins = {k: 0.0 for k in sc.FITNESS_WEIGHTS} | {"wins": 1.0}
+    assert sc.fitness(BASE, only_wins) == pytest.approx(0.2)
+
+
+def test_an_unknown_fitness_key_is_a_goal_error():
+    with pytest.raises(GoalError) as err:
+        load_goal(dict(FAST, fitness={"winz": 1.0}), deck_names=[])
+    assert err.value.field == "fitness"
+
+
+def test_scorecard_reports_progress_and_fitness():
+    out = sc.run_scorecard([deck(OX, BEAR, lands=37)], FAST, bracket=3, games=20)
+    assert out["score"]["progress"] is not None
+    assert out["score"]["fitness"] == pytest.approx(sc.fitness(out["score"]))

@@ -53,7 +53,10 @@ _DEFAULTS: dict[str, tuple[object, object]] = {
 }
 _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disruption",
                 "opponent_win", "target_round", "blockers", "walled_from_turn",
-                "menace_evasive_until_turn")
+                "menace_evasive_until_turn", "fitness")
+#: The parts of evolve's fitness a goal may re-weight (scorecard.FITNESS_WEIGHTS).
+FITNESS_KEYS = ("wins", "progress", "keeps", "on_curve", "covered", "answered_removal",
+                "recovery", "opponent_loss")
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
@@ -429,6 +432,15 @@ def load_goal(data, *, deck_names: Iterable[str], commander_mv: float = 0.0) -> 
     unknown = sorted(set(data) - set(_GOAL_FIELDS))
     if unknown:
         raise GoalError("(root)", f"unknown field(s): {', '.join(unknown)}", unknown)
+    weights = data.get("fitness")
+    if weights is not None:
+        if not isinstance(weights, dict) or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) for v in weights.values()):
+            raise GoalError("fitness", "must map fitness parts to numbers", [weights])
+        bad = sorted(set(weights) - set(FITNESS_KEYS))
+        if bad:
+            raise GoalError("fitness", f"unknown part(s): {', '.join(bad)}; "
+                            f"known: {', '.join(FITNESS_KEYS)}", bad)
 
     archetype = data.get("archetype")
     if archetype not in ARCHETYPES:
