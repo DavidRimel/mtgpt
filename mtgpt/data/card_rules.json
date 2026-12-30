@@ -1,6 +1,11 @@
 {
   "version": 1,
   "cards": {
+    "Abrade": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-12-29"
+    },
     "Abrupt Decay": {
       "status": "parsed",
       "note": "uncounterable instant removal (MV 3 or less); held as an answer",
@@ -379,6 +384,11 @@
         "once_per_turn": true
       }
     },
+    "Bloodwater Entity": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
+    },
     "Bloom Tender": {
       "status": "parsed",
       "note": "one mana per color among your permanents",
@@ -453,6 +463,15 @@
         "extra_combat": "{0}",
         "extra_combat_hit": true,
         "extra_combat_sac": true
+      }
+    },
+    "Bria, Riptide Rogue": {
+      "status": "override",
+      "note": "own prowess (keyword); other creatures have prowess; each noncreature spell makes one creature unblockable this turn",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "team_prowess": true,
+        "unblockable_on_cast": true
       }
     },
     "Bridgeworks Battle // Tanglespan Bridgeworks": {
@@ -622,10 +641,26 @@
         "removal_engine": true
       }
     },
+    "Cori-Steel Cutter": {
+      "status": "override",
+      "note": "flurry: one 1/1 Monk a turn (approximates the second-spell trigger); token prowess and equip unmodeled",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens": 1,
+        "token_type": "Monk",
+        "once_per_turn": true
+      }
+    },
     "Corrupted Conviction": {
       "status": "parsed",
       "note": "sac a creature, draw 2",
       "reviewed": "2026-10-01"
+    },
+    "Coruscation Mage": {
+      "status": "ignored",
+      "note": "body; its per-spell ping is not combat damage (combat-only win), offspring unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Counterspell": {
       "status": "parsed",
@@ -656,6 +691,11 @@
         "mana": 1,
         "mana_colors": "R"
       }
+    },
+    "Crimson Wisps": {
+      "status": "parsed",
+      "note": "cantrip; haste mode ignored",
+      "reviewed": "2026-12-29"
     },
     "Cruel Celebrant": {
       "status": "override",
@@ -943,6 +983,11 @@
       "note": "one-shot G from hand; not modeled",
       "reviewed": "2026-10-01"
     },
+    "Emberheart Challenger": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
+    },
     "Emergent Ultimatum": {
       "status": "parsed",
       "note": "finds 3 monocolored cards; opponents shuffle back the best one; the other two are cast free",
@@ -1047,6 +1092,11 @@
         "token_double": true
       }
     },
+    "Expedite": {
+      "status": "parsed",
+      "note": "cantrip; haste mode ignored",
+      "reviewed": "2026-12-29"
+    },
     "Expropriate": {
       "status": "parsed",
       "note": "1 extra turn (optimistic: assumes one 'time' vote); 'money' votes have no goldfish effect",
@@ -1130,6 +1180,11 @@
       "note": "X tutor: creature of MV X or less onto the battlefield (graveyard option and X>=10 pump not modeled)",
       "reviewed": "2026-10-02"
     },
+    "Fire // Ice": {
+      "status": "ignored",
+      "note": "removal/tap + cantrip; not held",
+      "reviewed": "2026-12-29"
+    },
     "Fist of Suns": {
       "status": "parsed",
       "note": "alt cost WUBRG, same as Jodah",
@@ -1191,6 +1246,11 @@
       "note": "poison via deathtouch combat; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Galvanic Discharge": {
+      "status": "ignored",
+      "note": "removal; not held as interaction in the goldfish",
+      "reviewed": "2026-12-29"
+    },
     "Garruk's Uprising": {
       "status": "override",
       "note": "draw on power-4+ creature ETB; trample irrelevant (unblocked combat)",
@@ -1251,6 +1311,11 @@
       "note": "taps for three mana of one color",
       "reviewed": "2026-11-23"
     },
+    "Gitaxian Probe": {
+      "status": "parsed",
+      "note": "cantrip",
+      "reviewed": "2026-12-29"
+    },
     "Gleaming Splendor": {
       "status": "override",
       "note": "Treasure per opponent's 2nd draw each turn; estimated 1 per round; 3 on a wheel",
@@ -1284,6 +1349,11 @@
         "sac_outlet": true,
         "sac_damage": 1
       }
+    },
+    "Goblin Electromancer": {
+      "status": "ignored",
+      "note": "2/2 body; instant/sorcery cost reduction unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Goblin War Drums": {
       "status": "override",
@@ -1538,6 +1608,11 @@
       "note": "dork, B/R/G; exalted not modeled",
       "reviewed": "2026-10-01"
     },
+    "Iguana Parrot": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
+    },
     "Imoti, Celebrant of Bounty": {
       "status": "parsed",
       "note": "cascade; your spells with mana value 6+ gain cascade",
@@ -1662,6 +1737,11 @@
       "note": "combo piece (Scurry Oak; Devoted Druid); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
     },
+    "Izzet Signet": {
+      "status": "parsed",
+      "note": "mana rock",
+      "reviewed": "2026-12-29"
+    },
     "Jace, Wielder of Mysteries": {
       "status": "override",
       "note": "empty-library draw wins; +1 each turn approximated as an upkeep draw (mill 2 ignored); -8 not modeled",
@@ -1775,6 +1855,11 @@
         "draw": 1
       }
     },
+    "Kitsa, Otterball Elite": {
+      "status": "parsed",
+      "note": "prowess body; loot and copy abilities unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Knuckles the Echidna": {
       "status": "override",
       "note": "Treasure once per combat that connects; double strike, trample, haste from keywords; 30-artifact alt win ignored",
@@ -1817,6 +1902,11 @@
         "empty_draw_wins": true
       }
     },
+    "Ledger Shredder": {
+      "status": "parsed",
+      "note": "1/3 flying body; connive unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Levitation": {
       "status": "override",
       "note": "team flying: the army gets past blockers",
@@ -1830,10 +1920,20 @@
       "note": "begins on the battlefield from the opening hand; alt cost WUBRG",
       "reviewed": "2026-10-01"
     },
+    "Lightning Bolt": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-12-29"
+    },
     "Lightning Greaves": {
       "status": "parsed",
       "note": "protection permanent: stops commander removal while on the battlefield",
       "reviewed": "2026-10-01"
+    },
+    "Lilah, Undefeated Slickshot": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
     },
     "Living Death": {
       "status": "override",
@@ -1948,6 +2048,11 @@
       "status": "parsed",
       "note": "taps for {C}{C}{C} once; doesn't untap (paying 4 to untap is not modeled)",
       "reviewed": "2026-10-01"
+    },
+    "Manaform Hellkite": {
+      "status": "parsed",
+      "note": "4/4 flying body; its temporary X/X dragons (exiled at end) unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Mari, the Killing Quill": {
       "status": "override",
@@ -2080,6 +2185,11 @@
         "same_name_anthem": true
       }
     },
+    "Mishra's Bauble": {
+      "status": "ignored",
+      "note": "free noncreature spell (triggers prowess); delayed draw unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Mist Dancer": {
       "status": "override",
       "note": "other Merfolk +1/+0 and flying; encore not modeled",
@@ -2099,6 +2209,11 @@
         "draw": 1,
         "may": true
       }
+    },
+    "Monastery Swiftspear": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
     },
     "Mondrak, Glory Dominus": {
       "status": "override",
@@ -2387,6 +2502,11 @@
         "anthem": 5
       }
     },
+    "Pearl of Wisdom": {
+      "status": "parsed",
+      "note": "draw 2 (draw 3 with an Otter ignored)",
+      "reviewed": "2026-12-29"
+    },
     "Persist": {
       "status": "parsed",
       "note": "reanimation; not modeled",
@@ -2548,6 +2668,16 @@
       "note": "net one of B/R per turn",
       "reviewed": "2026-10-16"
     },
+    "Ral, Crackling Wit": {
+      "status": "override",
+      "note": "planeswalker +1 each turn: 1/1 Otter with prowess (token prowess unmodeled); loyalty growth ignored",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "upkeep",
+        "tokens": 1,
+        "token_type": "Otter"
+      }
+    },
     "Rampant Rejuvenator": {
       "status": "override",
       "note": "dies: basics equal to power (2/2 + two counters = 4); sim puts them in tapped",
@@ -2618,6 +2748,14 @@
       "reviewed": "2026-12-02",
       "rule": {
         "wheel": true
+      }
+    },
+    "Relentless Assault": {
+      "status": "override",
+      "note": "untap attackers, one extra combat; bought when it adds damage",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "extra_combat": "{2}{R}{R}"
       }
     },
     "Rent Is Due": {
@@ -2717,6 +2855,17 @@
         "may": true
       }
     },
+    "Saheeli, Jewel of Avishkar": {
+      "status": "override",
+      "note": "1/1 flying Thopter per noncreature spell (their haste unmodeled)",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens": 1,
+        "token_type": "Thopter",
+        "token_flying": true
+      }
+    },
     "Sapphire Medallion": {
       "status": "override",
       "note": "approx: blue cost reducer as a blue-only rock (cost reduction unmodeled)",
@@ -2782,6 +2931,14 @@
         "land_types": "forest"
       }
     },
+    "Seize the Day": {
+      "status": "override",
+      "note": "untap one creature + extra combat (modeled as untap all; flashback ignored): overvalues slightly",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "extra_combat": "{3}{R}"
+      }
+    },
     "Seize the Spoils": {
       "status": "parsed",
       "note": "draw 2 + Treasure; discard cost not modeled",
@@ -2819,6 +2976,11 @@
         "token_power": 2,
         "token_flying": true
       }
+    },
+    "Shatterskull Smashing // Shatterskull, the Hammer Pass": {
+      "status": "parsed",
+      "note": "MDFC: land face; spell face removal unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Silence": {
       "status": "parsed",
@@ -2881,6 +3043,11 @@
       "note": "tapped U rock",
       "reviewed": "2026-12-14"
     },
+    "Slip Out the Back": {
+      "status": "parsed",
+      "note": "held protection (phase out)",
+      "reviewed": "2026-12-29"
+    },
     "Smaug the Magnificent": {
       "status": "override",
       "note": "Treasure each upkeep; when it attacks, damage equal to Treasures you control to an opponent; flying haste from keywords",
@@ -2938,6 +3105,19 @@
       "note": "ETB -1/-1 on each creature; combo starter",
       "reviewed": "2026-10-01"
     },
+    "Soul-Scar Mage": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
+    },
+    "Soulblade Djinn": {
+      "status": "override",
+      "note": "flying 4/3; creatures you control get +1/+1 per noncreature spell",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "team_pump_on_cast": 1
+      }
+    },
     "Sowing Mycospawn": {
       "status": "parsed",
       "note": "cast trigger fetches any land; kicker exile hits opponents",
@@ -2962,6 +3142,11 @@
         "draw": 1,
         "needs_army": true
       }
+    },
+    "Spell Pierce": {
+      "status": "parsed",
+      "note": "held counterspell",
+      "reviewed": "2026-12-29"
     },
     "Spellseeker": {
       "status": "parsed",
@@ -3003,6 +3188,30 @@
       "status": "parsed",
       "note": "islandwalk body; Merfolk/Wizard cost reduction unmodeled",
       "reviewed": "2026-11-19"
+    },
+    "Storm-Kiln Artist": {
+      "status": "override",
+      "note": "magecraft: a Treasure per instant/sorcery (copies ignored)",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "treasure": 1
+      }
+    },
+    "Stormcatch Mentor": {
+      "status": "parsed",
+      "note": "haste prowess body; its spell cost reduction is unmodeled",
+      "reviewed": "2026-12-29"
+    },
+    "Stormchaser Mage": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
+      "reviewed": "2026-12-29"
+    },
+    "Stormsplitter": {
+      "status": "parsed",
+      "note": "haste body; its end-of-turn copy tokens can't attack in the sim, unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Strike It Rich": {
       "status": "override",
@@ -3080,6 +3289,11 @@
       "note": "mana rock",
       "reviewed": "2026-10-16"
     },
+    "Talisman of Creativity": {
+      "status": "parsed",
+      "note": "mana rock",
+      "reviewed": "2026-12-29"
+    },
     "Talisman of Hierarchy": {
       "status": "parsed",
       "note": "mana rock",
@@ -3130,6 +3344,16 @@
       "status": "parsed",
       "note": "held protection, wipe-proof",
       "reviewed": "2026-10-16"
+    },
+    "Tellah, Great Sage": {
+      "status": "override",
+      "note": "1/1 Hero per noncreature spell; the 4+ mana bonus unmodeled",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens": 1,
+        "token_type": "Hero"
+      }
     },
     "Tempered Steel": {
       "status": "override",
@@ -3211,6 +3435,16 @@
         "removal_engine": true
       }
     },
+    "Third Path Iconoclast": {
+      "status": "override",
+      "note": "1/1 Soldier artifact token per noncreature spell",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens": 1,
+        "token_type": "Soldier"
+      }
+    },
     "Thought Vessel": {
       "status": "parsed",
       "note": "colorless rock; no max hand size unmodeled",
@@ -3231,6 +3465,11 @@
         "tokens": 7,
         "token_power": 1
       }
+    },
+    "Thrill of Possibility": {
+      "status": "parsed",
+      "note": "rummage: draw 2 modeled, discard ignored",
+      "reviewed": "2026-12-29"
     },
     "Throne of Eldraine": {
       "status": "override",
@@ -3353,6 +3592,11 @@
       "note": "MDFC played as a red land; the hand-filter front is not modeled",
       "reviewed": "2026-12-02"
     },
+    "Valley Floodcaller": {
+      "status": "ignored",
+      "note": "2/2 flash body; its pump/untap ability needs Otters, unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Vampiric Tutor": {
       "status": "parsed",
       "note": "tutor any card to top",
@@ -3470,6 +3714,18 @@
         "wheel": true
       }
     },
+    "Whispering Wizard": {
+      "status": "override",
+      "note": "1/1 flying Spirit on the first noncreature spell each turn",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "noncreature_cast",
+        "tokens": 1,
+        "token_type": "Spirit",
+        "token_flying": true,
+        "once_per_turn": true
+      }
+    },
     "Wickerbough Elder": {
       "status": "parsed",
       "note": "artifact/enchantment removal held",
@@ -3550,6 +3806,16 @@
       "rule": {
         "sac_outlet": true,
         "removal_engine": true
+      }
+    },
+    "Young Pyromancer": {
+      "status": "override",
+      "note": "1/1 Elemental per instant/sorcery",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "tokens": 1,
+        "token_type": "Elemental"
       }
     },
     "Young Wolf": {
