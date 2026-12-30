@@ -180,6 +180,9 @@ class GameState:
     double_strike: bool = False
     #: Creatures Bria's trigger made unblockable this turn (one per noncreature spell).
     unblockable_grants: int = 0
+    #: The deck rewards casting spells while creatures attack (prowess, Bria,
+    #: Soulblade Djinn): the pilot holds cheap spells until something can attack.
+    spell_engine: bool = False
     #: Each creature that connects this turn makes a Treasure (Great Train Heist).
     combat_treasures: bool = False
     #: Set while a tutor waits for its choice: the tutor's restriction.
@@ -279,6 +282,29 @@ def prepare(deck: ResolvedDeck, goal_raw: dict) -> Setup:
     )
 
 
+def has_spell_engine(setup: Setup) -> bool:
+    """Prowess creatures, or a permanent that pumps or frees attackers per spell."""
+    for card in setup.cards:
+        spec = setup.goal.engine_for(card.name)
+        if card.effect.prowess or (spec is not None and (
+                spec.team_prowess or spec.unblockable_on_cast or spec.team_pump_on_cast)):
+            return True
+    return False
+
+
+def spell_builds_board(s: GameState) -> bool:
+    """A permanent out that makes tokens or Treasure when you cast a spell."""
+    for _, spec in _board_specs(s):
+        if spec.on in ("noncreature_cast", "instant_sorcery_cast", "spell_cast") and (
+                spec.tokens or spec.treasure):
+            return True
+    return False
+
+
+def can_attack(s: GameState, perm: Permanent) -> bool:
+    return perm.is_creature and (perm.entered < s.turn_index or _has_haste(s, perm))
+
+
 def new_game(setup: Setup, *, seed, turn_cap: int = DEFAULT_TURN_CAP,
              disruption: bool = True) -> GameState:
     """Shuffle, mulligan, and begin turn 1. `seed` may be an int or a string."""
@@ -293,6 +319,7 @@ def new_game(setup: Setup, *, seed, turn_cap: int = DEFAULT_TURN_CAP,
         library=[i for i in range(len(setup.cards)) if i not in setup.commanders],
         command_zone=list(setup.commanders),
     )
+    state.spell_engine = has_spell_engine(setup)
     state.attempt_rounds = _attempt_schedule(setup.goal, seed, turn_cap)
     state.blocker_rolls = _blocker_schedule(setup.goal, seed, turn_cap)
     _mulligan(state)
@@ -1638,7 +1665,8 @@ def _end_turn(s: GameState) -> None:
     # A table turn is recorded once: an extra turn overwrites its row, so the
     # row holds the board at the end of the round's last turn.
     _record(s.per_turn, {"turn": s.turn, "mana": production(s),
-                         "lands": sum(1 for p in s.battlefield if p.is_land)})
+                         "lands": sum(1 for p in s.battlefield if p.is_land),
+                         "life_lost": s.opponent_life_lost})
 
     if s.checkpoints["commander"] is None and _commanders_on_board(s):
         s.checkpoints["commander"] = s.turn

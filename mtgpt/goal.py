@@ -481,6 +481,14 @@ def _turn_number(value) -> bool:
     return _whole(value) and value >= 1
 
 
+def life_threshold(cond: Condition) -> float | None:
+    """The smallest `opponent_life_lost` a win condition asks for, or None
+    when no branch of it is won by life loss (draw-out, commander damage)."""
+    found = [cond.n] if cond.kind == "opponent_life_lost" else []
+    found += [t for child in cond.children if (t := life_threshold(child)) is not None]
+    return min(found) if found else None
+
+
 def condition_names(cond: Condition) -> tuple[str, ...]:
     """Every card a condition names, in order, without repeats."""
     out: list[str] = []
