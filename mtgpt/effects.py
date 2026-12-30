@@ -172,6 +172,8 @@ class SimEffect:
     first_strike: bool = False
     #: The creature's own double strike (Knuckles); `double_strike` is a team spell.
     double_striker: bool = False
+    #: +1/+1 until end of turn per noncreature spell you cast (Monastery Swiftspear).
+    prowess: bool = False
     #: Creatures you control gain double strike this turn (Akroma's Will).
     double_strike: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
@@ -246,7 +248,7 @@ class SimEffect:
             or self.grants_cascade_min or self.approach or self.dig_permanents or self.dig_look
             or self.free_spell_per_turn or self.emergent or self.sac_tutor_top
             or self.opp_draw_cards or self.opp_draw_treasure or self.stax or self.imprint
-            or self.thoracle or self.exile_library or self.double_strike
+            or self.thoracle or self.exile_library or self.double_strike or self.prowess
         )
 
 
@@ -384,6 +386,7 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         deathtouch=is_creature and "Deathtouch" in card.keywords,
         first_strike=is_creature and "First strike" in card.keywords,
         double_striker=is_creature and "Double strike" in card.keywords,
+        prowess=is_creature and "Prowess" in card.keywords,
         double_strike=is_spell and bool(_TEAM_DOUBLE_STRIKE.search(text)),
         **extra,
     )

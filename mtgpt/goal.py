@@ -62,7 +62,7 @@ _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "da
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
                     "min_power", "mill", "unblockable_power", "island_mana",
                     "copy_counters", "legend_anthem", "waterbend", "waterbend_draw",
-                    "wheel_treasure", "wheel_draw", "dig_look", "dig_take")
+                    "wheel_treasure", "wheel_draw", "dig_look", "dig_take", "team_pump_on_cast")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -75,7 +75,8 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
                      "exile_self", "wheel", "self_combat", "attack_treasure_damage",
-                     "extra_combat_hit", "extra_combat_sac", "empty_draw_wins")
+                     "extra_combat_hit", "extra_combat_sac", "empty_draw_wins",
+                     "team_prowess", "unblockable_on_cast")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "trigger_double",
@@ -256,6 +257,14 @@ class EngineSpec:
     islands_everywhere: bool = False
     #: One creature of this type can't be blocked each turn (Merfolk Sovereign).
     unblockable_one: str = ""
+    #: Other creatures you control have prowess (Bria, Riptide Rogue).
+    team_prowess: bool = False
+    #: Each noncreature spell you cast makes one creature you control
+    #: unblockable this turn (Bria); the sim picks the biggest at combat.
+    unblockable_on_cast: bool = False
+    #: Each noncreature spell gives your creatures +N/+N until end of turn
+    #: (Soulblade Djinn).
+    team_pump_on_cast: int = 0
     #: Combat keywords this permanent grants, naming who gets them: "creature"
     #: (all your creatures), "artifact" (artifact creatures, animated Treasures
     #: included) or a creature type ("Assassin"). Skorpekh Lord: menace for

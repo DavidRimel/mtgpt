@@ -1,0 +1,109 @@
+"""Prowess and spell-triggered combat (Bria, Riptide Rogue).
+
+- A creature with the Prowess keyword gets +1/+1 until end of turn for each
+  noncreature spell you cast while it is on the battlefield.
+- `team_prowess` (Bria): other creatures you control have prowess. Instances
+  stack: a Prowess creature under Bria gets +2 per spell.
+- `unblockable_on_cast` (Bria): each noncreature spell makes one creature you
+  control unblockable this turn; the sim picks the biggest ones at combat.
+- `team_pump_on_cast: N` (Soulblade Djinn): each noncreature spell gives your
+  creatures +N/+N until end of turn.
+"""
+
+from mtgpt.effects import is_unmodeled
+from mtgpt.goldfish.engine import apply
+from mtgpt.models import ResolvedDeck
+
+from simdeck import NEVER, card, rigged
+
+PASS = {"pass": True}
+PRISM = card("Prism Land", "Land", "{T}: Add one mana of any color.", produced_mana="WUBRG",
+             identity="", colors="")
+BRIA = card("Bria, Riptide Rogue", "Legendary Creature — Otter Rogue",
+            "Prowess\nOther creatures you control have prowess.", mana_cost="{2}{U}{R}",
+            power=3.0, identity="UR", keywords=("Prowess",))
+SWIFT = card("Swiftspear", "Creature — Human Monk",
+             "Haste\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 "
+             "until end of turn.)", mana_cost="{R}",
+             power=1.0, identity="R", keywords=("Haste", "Prowess"))
+BEAR = card("Bear", "Creature — Bear", "", mana_cost="{1}{G}", power=2.0, identity="G")
+OX = card("Ox", "Creature — Ox", "", mana_cost="{2}{G}", power=4.0, identity="G")
+DJINN = card("Djinn", "Creature — Djinn", "", mana_cost="{3}{U}{U}", power=4.0, identity="U")
+OPT = card("Opt", "Instant", "Scry 1. Draw a card.", mana_cost="{U}", identity="U")
+OPT2 = card("Opt Two", "Instant", "Scry 1. Draw a card.", mana_cost="{U}", identity="U")
+CUB = card("Cub", "Creature — Bear", "", mana_cost="{R}", power=1.0, identity="R")
+
+BRIA_RULE = {"team_prowess": True, "unblockable_on_cast": True}
+
+
+def game(*, on_board, hand, engine=None, walled=None, lands=4):
+    spells = (SWIFT, BEAR, OX, DJINN, OPT, OPT2, CUB)
+    deck = ResolvedDeck(commanders=(BRIA,),
+                        cards=tuple((1, s) for s in spells) + ((99 - len(spells), PRISM),))
+    goal = {"archetype": "custom", "thing": "commander", "win": NEVER,
+            "walled_from_turn": walled, "engine": engine or {}}
+    commander_out = "Bria, Riptide Rogue" in on_board
+    s = rigged(source=deck, land="Prism Land", goal=goal, lands_in_play=lands,
+               commander_out=commander_out, hand=hand,
+               on_board=[n for n in on_board if n != "Bria, Riptide Rogue"])
+    for perm in s.battlefield:
+        perm.entered = -1
+    return s
+
+
+def attack_after(s, *casts):
+    for name in casts:
+        s = apply(s, {"cast": name})
+    return apply(s, PASS).opponent_life_lost
+
+
+def test_prowess_keyword_is_parsed_and_modeled():
+    from mtgpt.effects import effect_of
+    effect = effect_of(SWIFT, frozenset("R"))
+    assert effect.prowess is True
+    assert not is_unmodeled(SWIFT, effect)
+
+
+def test_each_noncreature_spell_pumps_a_prowess_creature():
+    s = game(on_board=["Swiftspear"], hand=["Opt", "Opt Two"])
+    assert attack_after(s, "Opt", "Opt Two") == 1 + 2
+
+
+def test_without_spells_prowess_adds_nothing():
+    assert attack_after(game(on_board=["Swiftspear"], hand=[])) == 1
+
+
+def test_a_creature_spell_does_not_trigger_prowess():
+    s = game(on_board=["Swiftspear"], hand=["Cub"])
+    assert attack_after(s, "Cub") == 1  # the Cub is summoning sick
+
+
+def test_bria_gives_other_creatures_prowess_and_it_stacks():
+    s = game(on_board=["Bria, Riptide Rogue", "Bear", "Swiftspear"], hand=["Opt"],
+             engine={"Bria, Riptide Rogue": BRIA_RULE})
+    # Bria 3+1 (own), Bear 2+1 (granted), Swiftspear 1+2 (own + granted)
+    assert attack_after(s, "Opt") == 4 + 3 + 3
+
+
+def test_prowess_ends_with_the_turn():
+    s = game(on_board=["Swiftspear"], hand=["Opt"])
+    s = apply(apply(s, {"cast": "Opt"}), PASS)
+    before = s.opponent_life_lost
+    s = apply(s, PASS)
+    assert s.opponent_life_lost - before == 1
+
+
+def test_bria_makes_the_biggest_creature_unblockable_per_spell_against_walls():
+    board = ["Bria, Riptide Rogue", "Bear", "Ox"]
+    engine = {"Bria, Riptide Rogue": BRIA_RULE}
+    assert attack_after(game(on_board=board, hand=[], engine=engine, walled=1)) == 0
+    one = game(on_board=board, hand=["Opt"], engine=engine, walled=1)
+    assert attack_after(one, "Opt") == 4 + 1  # the Ox, pumped by granted prowess
+    two = game(on_board=board, hand=["Opt", "Opt Two"], engine=engine, walled=1)
+    assert attack_after(two, "Opt", "Opt Two") == (4 + 2) + (3 + 2)  # Ox and Bria
+
+
+def test_team_pump_on_cast_pumps_every_creature():
+    s = game(on_board=["Djinn", "Bear"], hand=["Opt"],
+             engine={"Djinn": {"team_pump_on_cast": 1}})
+    assert attack_after(s, "Opt") == (4 + 1) + (2 + 1)

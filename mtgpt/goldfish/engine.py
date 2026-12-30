@@ -112,6 +112,8 @@ class Permanent:
     copy_of: int | None = None
     #: A copy made "except it isn't legendary".
     nonlegendary: bool = False
+    #: Power gained until end of turn (prowess, Soulblade Djinn).
+    temp_power: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -176,6 +178,8 @@ class GameState:
     last_army_connected: int = 0
     #: Creatures you control have double strike this turn (Akroma's Will).
     double_strike: bool = False
+    #: Creatures Bria's trigger made unblockable this turn (one per noncreature spell).
+    unblockable_grants: int = 0
     #: Each creature that connects this turn makes a Treasure (Great Train Heist).
     combat_treasures: bool = False
     #: Set while a tutor waits for its choice: the tutor's restriction.
@@ -352,6 +356,7 @@ def _overridden(info: CardInfo, spec) -> CardInfo:
                                           menace=e.menace, trample=e.trample,
                                           deathtouch=e.deathtouch, first_strike=e.first_strike,
                                           double_striker=e.double_striker,
+                                          prowess=e.prowess,
                                           draw_once=spec.draw_once, mana_once=spec.mana_once,
                                           treasure_once=spec.treasure_once,
                                           dig_look=spec.dig_look, dig_take=spec.dig_take,
@@ -1118,7 +1123,21 @@ def _fire_cast(s: GameState, card: CardInfo) -> None:
     if "Instant" in card.type_line or "Sorcery" in card.type_line:
         _fire(s, "instant_sorcery_cast", cast=card)
     if not card.is_creature:
+        _spell_pumps(s)
         _fire(s, "noncreature_cast", cast=card)
+
+
+def _spell_pumps(s: GameState) -> None:
+    """A noncreature spell was cast: prowess, team pumps, Bria's unblockable."""
+    specs = [(perm, spec) for perm, spec in _board_specs(s)]
+    pump = sum(spec.team_pump_on_cast for _, spec in specs)
+    s.unblockable_grants += sum(1 for _, spec in specs if spec.unblockable_on_cast)
+    for perm in s.battlefield:
+        if not perm.is_creature:
+            continue
+        own = _face(perm) is not None and s.cards[_face(perm)].effect.prowess
+        granted = sum(1 for src, spec in specs if spec.team_prowess and src is not perm)
+        perm.temp_power += own + granted + pump
 
 
 def _blue_pips(card: CardInfo) -> int:
@@ -1263,6 +1282,9 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
     s.free_spells_used = 0
     s.pool = []
     s.double_strike = False
+    s.unblockable_grants = 0
+    for perm in s.battlefield:
+        perm.temp_power = 0.0
     s.combat_treasures = False
     s.triggers_this_turn = 0
     s.graveyard_cast_used = False
@@ -1772,6 +1794,7 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
     army = s.army + s.army_spent if _animator_power(s) else 0
     units = _strikers(s, eligible, army)
     _pick_unblockable_one(s, units)
+    _pick_unblockable_cast(s, units)
     if _walled(s):
         units = [u for u in units if _gets_through(s, u)]
     if s.goal.blockers and units:
@@ -2026,6 +2049,14 @@ def _pick_unblockable_one(s: GameState, units: list[_Striker]) -> None:
                        key=lambda u: u.power, default=None)
             if pick is not None:
                 pick.evasive = True
+
+
+def _pick_unblockable_cast(s: GameState, units: list[_Striker]) -> None:
+    """Bria: one creature unblockable per noncreature spell this turn, biggest first."""
+    ground = sorted((u for u in units if not u.evasive and not u.walking and u.perm is not None),
+                    key=lambda u: u.power, reverse=True)
+    for u in ground[:s.unblockable_grants]:
+        u.evasive = True
 
 
 def army_gets_through(s: GameState, turn: int) -> bool:
@@ -2494,7 +2525,7 @@ def _has_type(s: GameState, perm: Permanent, creature_type: str) -> bool:
 def _attack_power(s: GameState, perm: Permanent) -> float:
     anthem = sum(spec.anthem for _, spec in _board_specs(s)
                  if not spec.anthem_type or _has_type(s, perm, spec.anthem_type))
-    power = perm.power + anthem
+    power = perm.power + anthem + perm.temp_power
     own = s.goal.engine_for(s.cards[_face(perm)].name) if _face(perm) is not None else None
     if own is not None and own.power_per_type:
         power += sum(1 for p in s.battlefield
