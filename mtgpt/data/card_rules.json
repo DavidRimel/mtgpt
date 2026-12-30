@@ -954,6 +954,11 @@
       "note": "uncounterable counter for a noncreature spell; held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Dragon's Rage Channeler": {
+      "status": "parsed",
+      "note": "1/1 body (gets prowess from Bria); surveil and delirium 3/3 flyer unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Drake Hatcher": {
       "status": "parsed",
       "note": "prowess body (keyword modeled); other text unmodeled",
@@ -1378,6 +1383,11 @@
     "Gitaxian Probe": {
       "status": "parsed",
       "note": "cantrip",
+      "reviewed": "2026-12-29"
+    },
+    "Glasspool Mimic // Glasspool Shore": {
+      "status": "ignored",
+      "note": "MDFC: played as its land face; the clone front is unmodeled",
       "reviewed": "2026-12-29"
     },
     "Gleaming Splendor": {
@@ -2618,6 +2628,11 @@
         "on": "self_etb",
         "reanimate": 1
       }
+    },
+    "Pinnacle Monk // Mystic Peak": {
+      "status": "parsed",
+      "note": "MDFC: 2/2 prowess body or a land; its regrowth ETB unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Pirate's Pillage": {
       "status": "parsed",
