@@ -192,6 +192,10 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_cmd.add_argument("--from", dest="from_version", help="Start version (default: best)")
     for flag in ("population", "generations", "stall", "workers", "seed", "land-range"):
         evolve_cmd.add_argument(f"--{flag}", type=int)
+    evolve_cmd.add_argument("--role-drift", type=float,
+                            help="Max share each tagged role's count may change (e.g. 0.2)")
+    evolve_cmd.add_argument("--role-drift-min", type=int,
+                            help="...or this many cards when that is more (default 4)")
     evolve_cmd.add_argument("--no-disruption", action="store_true")
 
     scan = sub.add_parser("goldfish-scan", help="How the sim models every card; what needs review")
@@ -586,7 +590,8 @@ def main(argv: list[str] | None = None, client: ScryfallClient | None = None) ->
         elif command == "evolve":
             from .evolve import Settings
             chosen = {k: getattr(args, k) for k in
-                      ("population", "generations", "stall", "workers", "seed", "land_range")
+                      ("population", "generations", "stall", "workers", "seed", "land_range",
+                       "role_drift", "role_drift_min")
                       if getattr(args, k) is not None}
             settings = Settings(**chosen, disruption=not args.no_disruption)
             _emit(command, api.evolve(Path(args.root), args.project,

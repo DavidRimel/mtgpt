@@ -404,3 +404,26 @@ def test_cli_passes_land_range(monkeypatch, tmp_path):
     assert cli.main(["evolve", "--project", "x", "--root", str(tmp_path), "--land-range", "2",
                      "--stall", "8"]) == 0
     assert seen["settings"].land_range == 2 and seen["settings"].stall == 8
+
+
+# --- role drift -----------------------------------------------------------------
+
+def test_role_drift_band_is_the_larger_of_twenty_percent_and_four():
+    start = {"small": 5, "big": 30}
+    assert ev.within_role_drift(start, {"small": 9, "big": 36}, 0.2, 4)       # +4, +6
+    assert not ev.within_role_drift(start, {"small": 10, "big": 30}, 0.2, 4)  # +5 > 4
+    assert not ev.within_role_drift(start, {"small": 5, "big": 37}, 0.2, 4)   # +7 > 6
+    assert ev.within_role_drift(start, {"small": 1, "big": 24}, 0.2, 4)       # -4, -6
+    assert ev.within_role_drift(start, {"small": 99}, 0.0, 4)                 # 0 turns it off
+
+
+def test_search_keeps_role_counts_within_the_drift():
+    roles = {"roles": {"beef": {"target": [0, 40]}},
+             "cards": {c.name: ["beef"] for c in OXEN}}
+    settings = ev.Settings(**(TINY | {"generations": 4, "role_drift": 0.2, "role_drift_min": 1}))
+    gene_pool = OX_POOL + tuple(n for n, _ in ev.genome_of(SLOW))
+    out = ev.search(SLOW, ALL, FAST_GOAL, bracket=3, gene_pool=gene_pool, locked=frozenset(),
+                    roles=roles, settings=settings)
+    for f in out["finalists"]:
+        oxen = sum(q for n, q in f["genome"] if n.startswith("Ox "))
+        assert 6 <= oxen <= 10  # 8 at the start, +/- max(1, round(1.6)) = 2

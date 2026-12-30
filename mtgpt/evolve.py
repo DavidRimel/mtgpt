@@ -24,7 +24,7 @@ from .errors import MtgptError
 from .goal import GoalError
 from .goldfish.engine import DEFAULT_TURN_CAP, prepare
 from .models import Card, ResolvedDeck
-from .roles import load_roles
+from .roles import count_roles, load_roles
 from .scorecard import (KEEP_MARGIN, floors, legality, score_deck,
                         target_round, weaknesses)
 
@@ -185,10 +185,29 @@ class Settings:
     tournament: int = 3
     #: Mutation may move the land count up to this many from the start's (0: fixed).
     land_range: int = 0
+    #: Each custom role's count may drift at most this share of the start's count,
+    #: or `role_drift_min` cards when that is more; 0 turns the check off
+    #: (user, 2026-12-30: 20%, at least 4).
+    role_drift: float = 0.0
+    role_drift_min: int = 4
 
 
 def _new_short_colors(base: dict, mine: dict) -> list[str]:
     return sorted(set(mine.get("short_colors") or ()) - set(base.get("short_colors") or ()))
+
+
+def within_role_drift(start: dict[str, int], counts: dict[str, int], drift: float,
+                      minimum: int = 4) -> bool:
+    """Every role stays within max(minimum, drift x its starting count) of that count."""
+    if not drift:
+        return True
+    return all(abs(counts.get(role, 0) - n) <= max(minimum, round(n * drift))
+               for role, n in start.items())
+
+
+def _custom_counts(deck: ResolvedDeck, roles) -> dict[str, int]:
+    return {rc.role.name: rc.count for rc in count_roles(deck, roles)["roles"]
+            if not rc.role.standard}
 
 
 def rank_key(base: dict, mine: dict) -> tuple[bool, float]:
@@ -269,11 +288,17 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
         return build_deck(g, start.commanders, cards,
                           game_changers_available=start.game_changers_available)
 
+    start_roles = (_custom_counts(start, roles_obj)
+                   if roles_obj is not None and st.role_drift else {})
+
     def passes(g: Genome) -> bool:
         if g not in gates:
             d = deck_of(g)
             good = not legality(start, d) and floors(start, d, bracket, combos,
                                                      roles=roles_obj)["ok"]
+            if good and start_roles:
+                good = within_role_drift(start_roles, _custom_counts(d, roles_obj),
+                                         st.role_drift, st.role_drift_min)
             if good:
                 try:
                     prepare(d, goal)

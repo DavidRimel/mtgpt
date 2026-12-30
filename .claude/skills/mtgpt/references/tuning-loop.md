@@ -113,6 +113,9 @@ The default way to tune. One cycle:
    best 4, and breeds the rest by swaps and crossover; the top 3 are then judged against
    the start at 3000 games on fresh seeds. Only a `keep` is saved, as the next version
    (log note `evolve <run-id>: +in −out`); make it best with `project best` after the pilot.
+   `--role-drift 0.2` keeps each tagged role's count within the larger of 20% or
+   `--role-drift-min` (default 4) cards of the start's (user, 2026-12-30); role targets still
+   apply on top (a role outside its range may only move toward it).
    `--land-range N` lets swaps trade a land for a spell (or back) while the land count stays
    within N of the start's (default 0: fixed). `--stall` sets how many generations without
    a 1.5-point gain end the run (default 5; raise it when gains come in small steps).
