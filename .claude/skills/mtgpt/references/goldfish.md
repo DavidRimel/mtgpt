@@ -298,4 +298,6 @@ and on the battlefield they protect the commander from removal.
 A goal may set `"target_round"` (a whole number of rounds). The scorecard's
 primary metric is wins by that round; without it the bracket default applies:
 WotC's "around N turns of setup" (December 2026): bracket 1 → 9, 2 → 8,
-3 → 7, 4 → 5, 5 → 3 (Unlimited states none).
+3 → 7, 4 → 5, 5 → 3 (Unlimited states none). These changed on 2026-12-29 (they were
+7/7/5/4/3): a project whose goal relies on the default must re-baseline its scorecard
+(`project best ... --primary`) before comparing to older numbers.

@@ -18,7 +18,7 @@ import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .errors import MtgptError
 from .goal import GoalError
@@ -26,7 +26,7 @@ from .goldfish.engine import DEFAULT_TURN_CAP, prepare
 from .models import Card, ResolvedDeck
 from .roles import load_roles
 from .scorecard import (KEEP_MARGIN, floors, legality, score_deck,
-                        target_round, verdict)
+                        target_round, verdict, weaknesses)
 
 Genome = tuple[tuple[str, int], ...]
 
@@ -125,6 +125,7 @@ def run_tasks(fn, args: list[tuple], workers: int) -> list:
     if workers <= 1:
         return [fn(*a) for a in args]
     results: dict[int, object] = {}
+    errors: dict[int, Exception] = {}
     todo = list(range(len(args)))
     for _ in range(POOL_RETRIES + 1):
         with ProcessPoolExecutor(max_workers=min(workers, len(todo)) or 1,
@@ -135,6 +136,10 @@ def run_tasks(fn, args: list[tuple], workers: int) -> list:
                     results[i] = future.result()
                 except BrokenProcessPool:
                     pass
+                except Exception as exc:  # a corrupted object, or a real bug
+                    if i in errors:
+                        raise  # the same task failed again on a fresh pool: a real bug
+                    errors[i] = exc
         todo = [i for i in range(len(args)) if i not in results]
         if not todo:
             return [results[i] for i in range(len(args))]
@@ -159,10 +164,17 @@ class Settings:
     race_games: int = 2000
     confirm_games: int = 3000
     workers: int | None = None
-    seed: int = 1
+    #: None: api.evolve picks one no earlier run used (search uses 1).
+    seed: int | None = None
     turns: int = DEFAULT_TURN_CAP
     disruption: bool = True
     tournament: int = 3
+
+
+def rank_key(base: dict, mine: dict) -> tuple[bool, float]:
+    """Sort key against the start's score at the same game count: a genome that
+    breaks a scorecard guard ranks below every one that doesn't."""
+    return (not verdict(base, mine)["broken_guards"], mine["primary"] or 0.0)
 
 
 def _score_task(deck, goal, games, seed, round_, turns, disruption) -> dict:
@@ -175,6 +187,22 @@ def _confirm_task(deck, goal, games, seed, round_, turns, disruption):
                       disruption=disruption, impact=True)
 
 
+def _confirm(start_g, tops, deck_of, goal, round_, st, workers):
+    """Every confirmation runs twice, on separate tasks. The sim is deterministic,
+    so the two must agree; a disagreement means a worker went wrong."""
+    genomes = [start_g, *tops]
+    args = [(deck_of(g), goal, st.confirm_games, st.seed + 1000, round_, st.turns,
+             st.disruption) for g in genomes for _ in (0, 1)]
+    out = run_tasks(_confirm_task, args, workers)
+    pairs = list(zip(out[0::2], out[1::2]))
+    bad = [i for i, (a, b) in enumerate(pairs) if a[0] != b[0]
+           or not 0.0 <= (a[0]["primary"] or 0.0) <= 1.0]
+    if bad:
+        raise WorkerCrash(f"confirmation runs disagree for {len(bad)} deck(s); "
+                          "nothing was saved. Rerun with --workers 1.")
+    return [a for a, _ in pairs]
+
+
 def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: int,
            gene_pool: tuple[str, ...], locked: frozenset[str], roles: dict | None,
            combos=(), settings: Settings, seeds: tuple[Genome, ...] = (),
@@ -182,7 +210,7 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
     """Screen every new genome, race the top third, breed from the raced, and
     confirm the best few against `start` on fresh seeds. `goal` and `roles`
     must already carry the pool (pool.merge_goal / merge_roles)."""
-    st = settings
+    st = settings if settings.seed is not None else replace(settings, seed=1)
     rng = random.Random(st.seed)
     round_ = target_round(goal, bracket)
     roles_obj = load_roles(roles) if roles is not None else None
@@ -216,8 +244,7 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
             cache[(g, games)] = r
 
     def rank(g: Genome, games: int):
-        mine, base = cache[(g, games)], cache[(start_g, games)]
-        return (not verdict(base, mine)["broken_guards"], mine["primary"] or 0.0)
+        return rank_key(cache[(start_g, games)], cache[(g, games)])
 
     def tournament(pool):
         if len(pool) == 1:
@@ -278,9 +305,7 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
     everyone = sorted((g for (g, n) in cache if n == st.race_games and g != start_g),
                       key=lambda g: rank(g, st.race_games), reverse=True)
     tops = everyone[:st.finalists]
-    fresh = run_tasks(_confirm_task, [(deck_of(g), goal, st.confirm_games, st.seed + 1000,
-                                       round_, st.turns, st.disruption)
-                                      for g in [start_g, *tops]], workers) if tops else []
+    fresh = _confirm(start_g, tops, deck_of, goal, round_, st, workers) if tops else []
     start_fresh = fresh[0][0] if fresh else None
     finalists = []
     for g, (mine, impact) in zip(tops, fresh[1:]):
@@ -291,11 +316,14 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
                       "out": sorted((start_c - mine_c).elements())},
             "search_primary": cache[(g, st.race_games)]["primary"],
             "fresh_primary": mine["primary"],
-            "verdict": verdict(start_fresh, mine)["verdict"],
+            "verdict": (judged := verdict(start_fresh, mine))["verdict"],
+            "judged": judged,
+            "weaknesses": weaknesses(mine),
             "impact": impact,
         })
     keeps = [i for i, f in enumerate(finalists) if f["verdict"] == "keep"]
     winner = max(keeps, key=lambda i: finalists[i]["fresh_primary"] or 0.0) if keeps else None
     return {"target_round": round_,
             "start_primary": cache[(start_g, st.race_games)]["primary"],
+            "start_fresh_primary": start_fresh["primary"] if start_fresh else None,
             "generations": history, "finalists": finalists, "winner": winner}

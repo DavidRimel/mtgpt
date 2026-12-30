@@ -1353,7 +1353,11 @@ def evolve(root, slug: str, *, from_version: str | None = None, settings,
     new = [n for n in pool.candidates if n not in in_deck]
     extra = ()
     if new:
-        extra = _resolved("Deck\n" + "".join(f"1 {n}\n" for n in new), scry).cards
+        try:
+            extra = _resolved("Deck\n" + "".join(f"1 {n}\n" for n in new), scry).cards
+        except UnresolvedCards as exc:
+            raise PoolError("candidates", "pool.json names cards Scryfall does not know: "
+                            + ", ".join(exc.names)) from exc
         renamed = sorted(set(new) - {c.name for _, c in extra})
         if renamed:
             raise PoolError("candidates", f"use Scryfall's exact names: {', '.join(renamed)}")
@@ -1369,9 +1373,17 @@ def evolve(root, slug: str, *, from_version: str | None = None, settings,
     seeds = ()
     if runs:
         last = json.loads(runs[-1].read_text(encoding="utf-8"))
-        seeds = tuple(tuple(map(tuple, f["genome"])) for f in last.get("finalists", ())
-                      if all(n in cards for n, _ in f["genome"]))
+        def shape(genome):  # (deck size, land count): old finalists must match the start's
+            return (sum(q for _, q in genome),
+                    sum(q for n, q in genome if cards[n].is_land))
+        start_shape = shape(ev.genome_of(start))
+        seeds = tuple(g for g in (tuple(map(tuple, f["genome"])) for f in last.get("finalists", ()))
+                      if all(n in cards for n, _ in g) and shape(g) == start_shape)
     gene_pool = tuple(dict.fromkeys([*new, *sorted(in_deck)]))
+    if settings.seed is None:  # a seed no earlier run used, and not scorecard's default 1
+        from dataclasses import replace as _replace
+        used = sum(1 for d in (folder / "evolve").glob("*") if d.is_dir())
+        settings = _replace(settings, seed=100 * (used + 1) + 1)
     result = ev.search(start, cards, goal, bracket=project["bracket"], gene_pool=gene_pool,
                        locked=pool.locked, roles=roles, combos=combos, settings=settings,
                        seeds=seeds, progress=progress)

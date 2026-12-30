@@ -258,3 +258,92 @@ def test_confirmation_matches_run_scorecard():
                                   confirm_games=200)
         assert f["verdict"] == judged["verdict"]["verdict"]
         assert f["fresh_primary"] == judged["after"]["primary"]
+
+
+def test_a_worker_error_is_retried_like_a_dead_worker(tmp_path):
+    from crashy import raise_once
+    out = ev.run_tasks(raise_once, [(str(tmp_path / "f"), x) for x in range(4)], workers=2)
+    assert out == [0, 1, 4, 9]
+
+
+def test_an_error_that_repeats_on_a_fresh_pool_is_raised():
+    from crashy import always_raises
+    with pytest.raises(ValueError, match="real bug"):
+        ev.run_tasks(always_raises, [(1,), (2,)], workers=2)
+
+
+def test_confirmation_runs_twice_and_refuses_disagreeing_results(monkeypatch):
+    real = ev._confirm_task
+    calls = {"n": 0}
+
+    def flaky(*args):
+        calls["n"] += 1
+        score, impact = real(*args)
+        if calls["n"] == 2:  # the start's second copy comes back wrong
+            score = dict(score, primary=(score["primary"] or 0) + 0.5)
+        return score, impact
+
+    monkeypatch.setattr(ev, "_confirm_task", flaky)
+    with pytest.raises(ev.WorkerCrash, match="disagree"):
+        run_search(generations=1, finalists=1, confirm_games=60)
+
+
+def test_rank_puts_a_guard_breaker_below_the_start():
+    base = {"primary": 0.30, "on_curve": 0.80, "covered": 0.5, "opponent_loss": 0.0,
+            "mulligan": 0.10, "short_colors": []}
+    breaker = dict(base, primary=0.40, mulligan=0.20)
+    clean = dict(base, primary=0.31)
+    assert ev.rank_key(base, breaker) < ev.rank_key(base, base) < ev.rank_key(base, clean)
+
+
+def test_each_run_gets_its_own_seeds(project):
+    a = api.evolve(project, "oxen", settings=ev.Settings(**(TINY | {"generations": 1, "seed": None})))
+    b = api.evolve(project, "oxen", from_version="v1",
+                   settings=ev.Settings(**(TINY | {"generations": 1, "seed": None})))
+    seeds = [json.loads((project / "oxen" / "evolve" / r["run_id"] / "run.json").read_text())
+             ["settings"]["seed"] for r in (a, b)]
+    assert seeds[0] != seeds[1] and 1 not in seeds
+
+
+def test_an_unknown_pool_card_is_a_pool_error(project, monkeypatch):
+    from mtgpt.errors import UnresolvedCards
+
+    def resolved(text, client):
+        if "Mox Nonsense" in text:
+            raise UnresolvedCards(["Mox Nonsense"])
+        return fake_resolved(text, client)
+
+    monkeypatch.setattr(api, "_resolved", resolved)
+    (project / "oxen" / "pool.json").write_text(json.dumps({"candidates": [{"name": "Mox Nonsense"}]}))
+    with pytest.raises(PoolError, match="pool.json.*Mox Nonsense"):
+        api.evolve(project, "oxen", settings=ev.Settings(**TINY))
+
+
+def test_a_renamed_pool_card_is_a_pool_error(project, monkeypatch):
+    def resolved(text, client):
+        return fake_resolved(text.replace("ox 9", "Ox 9"), client)
+
+    monkeypatch.setattr(api, "_resolved", resolved)
+    (project / "oxen" / "pool.json").write_text(json.dumps({"candidates": [{"name": "ox 9"}]}))
+    with pytest.raises(PoolError, match="exact names: ox 9"):
+        api.evolve(project, "oxen", settings=ev.Settings(**TINY))
+
+
+def test_old_finalists_with_another_land_count_are_not_seeds(project, monkeypatch):
+    run = project / "oxen" / "evolve" / "20000101-000000"
+    run.mkdir(parents=True)
+    other = ev.genome_of(deck(*OXEN[:9], *ROCKS[8:], lands=36))
+    run.joinpath("run.json").write_text(json.dumps({"finalists": [{"genome": other}]}))
+    seen = {}
+    real = ev.search
+    monkeypatch.setattr(ev, "search", lambda *a, **kw: seen.update(kw) or real(*a, **kw))
+    api.evolve(project, "oxen", settings=ev.Settings(**(TINY | {"generations": 1})))
+    assert seen["seeds"] == ()
+
+
+def test_finalists_carry_the_verdict_details_and_weaknesses():
+    out = run_search(generations=2, finalists=1, confirm_games=60)
+    f = out["finalists"][0]
+    assert {"verdict", "primary_delta", "broken_guards"} <= set(f["judged"])
+    assert isinstance(f["weaknesses"], list)
+    assert out["start_fresh_primary"] is not None

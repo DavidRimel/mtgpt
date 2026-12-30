@@ -106,6 +106,11 @@ The default way to tune. One cycle:
    the start at 3000 games on fresh seeds. Only a `keep` is saved, as the next version
    (log note `evolve <run-id>: +in −out`); make it best with `project best` after the pilot.
    Results: `decks/<slug>/evolve/<run-id>/run.json`. The next run seeds from its finalists.
+   Each run picks its own seed (101, 201, … by run count; the fresh confirmation seed is
+   that + 1000), so cycles never re-judge on the same games. A manual `scorecard` re-check
+   of a winner must use a `--seed` no run has used (not the default 1). Confirmation runs
+   twice per deck and must agree; a disagreement or repeated worker death stops the run
+   with nothing saved (rerun with `--workers 1`).
 3. **Pilot 5 games** of the run's best list (the saved winner, else the top finalist) with
    `goldfish-new` / `goldfish-step`. Note how it plays and where it fails (`project log`).
 4. **Grow the pool.** Research cards that fix those failures (`references/research.md`),
