@@ -106,6 +106,8 @@ def choose(state: GameState) -> dict:
         if not _mass_reanimate_worth_it(state, idx):
             continue
         rank = tier(state, idx)
+        if rank is None and kind == "cast" and _fuel(state, idx):
+            rank = OTHER
         if rank not in (None, "hold", RAMP) and _hold_for_attackers(state, idx):
             continue
         if rank not in (None, "hold") and kind == "cast" and _completes_thing(state, idx):
@@ -148,6 +150,34 @@ def _hold_for_attackers(state: GameState, idx: int) -> bool:
     lands = sum(1 for p in state.battlefield if p.is_land)
     digs = bool(card.effect.draw_once or card.effect.tutor)
     return not (digs and lands < _DIG_BELOW_LANDS)
+
+
+#: Lands on the battlefield before an MDFC's spell face is worth more than its land.
+_MDFC_SPELL_AT_LANDS = 5
+
+
+def _fuel(state: GameState, idx: int) -> bool:
+    """In a prowess deck, a card the pilot otherwise never casts is cast on its
+    own turn for the trigger when a creature can attack: held removal (Bolt a
+    blocker, as a player would), keeping the last answer to a near win attempt;
+    and an MDFC's spell face once this turn's land is down and lands are plenty."""
+    card = state.cards[idx]
+    if not state.spell_engine or card.is_creature or card.is_commander:
+        return False
+    if not any(can_attack(state, p) for p in state.battlefield):
+        return False
+    held = card.effect.held
+    if card.is_mdfc_land and not held:
+        lands = sum(1 for p in state.battlefield if p.is_land)
+        return state.lands_played >= 1 and lands >= _MDFC_SPELL_AT_LANDS
+    if not held or not held <= {"removal"}:
+        return False
+    rule = state.goal.opponent_win
+    if rule is not None and "removal" in rule.answers and state.turn >= rule.from_turn - 1:
+        kinds = {"removal", "sweeper"} | ({"counterspell"} if "counterspell" in rule.answers else set())
+        if not any(i != idx and state.cards[i].effect.held & kinds for i in state.hand):
+            return False
+    return True
 
 
 def _completes_thing(state: GameState, idx: int) -> bool:

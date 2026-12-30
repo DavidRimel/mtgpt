@@ -176,3 +176,55 @@ def test_every_game_state_field_survives_a_pilot_save():
     for f in dataclasses.fields(GameState):
         if f.name not in skip:
             assert getattr(back, f.name) == getattr(s, f.name), f.name
+
+
+# --- Spell fuel: removal and MDFC spell faces on your own turn ----------------
+
+BOLT = card("Bolt", "Instant", "Bolt deals 3 damage to any target.", mana_cost="{R}", identity="R")
+BOLT2 = card("Bolt Two", "Instant", "Bolt Two deals 3 damage to any target.", mana_cost="{R}",
+             identity="R")
+SMASH = card("Smash // Pass", "Sorcery // Land",
+             "Smash deals X damage divided as you choose among up to two target creatures.",
+             mana_cost="{X}{R}{R}", identity="R")
+
+
+def fuel_game(*, on_board, hand, lands=3, threat=False, land_played=False):
+    s = timing_game(on_board=on_board, hand=hand, lands=lands, deck_extra=(BOLT, BOLT2, SMASH))
+    import dataclasses
+    if threat:
+        s.goal = dataclasses.replace(s.goal, opponent_win=_threat_rule())
+    if land_played:
+        s.lands_played = 1
+    for idx in s.command_zone:  # keep Bria uncastable: these tests are about the spells
+        s.tax[idx] = 20
+    return s
+
+
+def _threat_rule():
+    from mtgpt.goal import load_goal
+    return load_goal({"archetype": "custom", "thing": "commander", "win": NEVER,
+                      "opponent_win": {"from_turn": 1, "every": [1, 1], "answers": ["removal"]}},
+                     deck_names=[]).opponent_win
+
+
+def test_removal_is_cast_as_fuel_when_an_attacker_is_ready():
+    s = fuel_game(on_board=["Swiftspear"], hand=["Bolt", "Bolt Two"])
+    assert choose(s) in ({"cast": "Bolt"}, {"cast": "Bolt Two"})
+
+
+def test_removal_is_held_when_nothing_can_attack():
+    assert choose(fuel_game(on_board=[], hand=["Bolt", "Bolt Two"])) == {"pass": True}
+
+
+def test_the_last_answer_is_held_when_win_attempts_are_near():
+    s = fuel_game(on_board=["Swiftspear"], hand=["Bolt"], threat=True)
+    assert choose(s) == {"pass": True}
+    two = fuel_game(on_board=["Swiftspear"], hand=["Bolt", "Bolt Two"], threat=True)
+    assert choose(two) in ({"cast": "Bolt"}, {"cast": "Bolt Two"})
+
+
+def test_an_mdfc_spell_face_is_fuel_once_the_land_count_is_met():
+    s = fuel_game(on_board=["Swiftspear"], hand=["Smash // Pass"], lands=5, land_played=True)
+    assert choose(s) == {"cast": "Smash // Pass"}
+    low = fuel_game(on_board=["Swiftspear"], hand=["Smash // Pass"], lands=3, land_played=True)
+    assert choose(low) == {"pass": True}
