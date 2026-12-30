@@ -228,3 +228,96 @@ def test_an_mdfc_spell_face_is_fuel_once_the_land_count_is_met():
     assert choose(s) == {"cast": "Smash // Pass"}
     low = fuel_game(on_board=["Swiftspear"], hand=["Smash // Pass"], lands=3, land_played=True)
     assert choose(low) == {"pass": True}
+
+
+# --- Keep an answer castable (colors included) when win attempts are near -----
+
+RED_LAND = card("Red Land", "Land", "{T}: Add {R}.", produced_mana="R", identity="")
+OFFER = card("Offer", "Instant", "Counter target noncreature spell.", mana_cost="{U}", identity="U")
+BIG = card("Big Guy", "Creature — Giant", "", mana_cost="{2}{R}", power=4.0, identity="R")
+
+
+def answer_game(*, hand, red, blue, bria_out=False):
+    spells = (SWIFT, OFFER, BIG, OPT)
+    deck = ResolvedDeck(commanders=(BRIA,), cards=tuple((1, s) for s in spells)
+                        + ((50, RED_LAND), (45, PRISM)))
+    goal = {"archetype": "custom", "thing": {"all": ["commander", {"count": "creature", "min": 2}]},
+            "win": NEVER, "opponent_win": {"from_turn": 1, "every": [1, 1], "answers": ["counterspell"]}}
+    s = rigged(source=deck, land="Red Land", goal=goal, lands_in_play=red, hand=hand,
+               commander_out=bria_out)
+    from mtgpt.goldfish.engine import Permanent
+    for _ in range(blue):
+        idx = next(i for i in s.library if s.cards[i].name == "Prism Land")
+        s.library.remove(idx)
+        s.battlefield.append(Permanent(card=idx, name="Prism Land", power=0.0, is_creature=False,
+                                       entered=0, is_land=True))
+    for idx in s.command_zone:
+        s.tax[idx] = 20
+    return s
+
+
+def survives_attempt(s):
+    from mtgpt.goldfish import engine as eng
+    s.attempt_rounds = [s.turn]
+    eng._opponent_win_attempt(s)
+    return not s.over
+
+
+def test_a_cast_leaves_the_answer_payable_in_its_color():
+    s = answer_game(hand=["Big Guy", "Offer"], red=3, blue=1)
+    action = choose(s)
+    if action != {"pass": True}:
+        s = apply(s, action)
+    assert survives_attempt(s)
+
+
+def test_completing_the_thing_does_not_tap_below_the_answer():
+    s = answer_game(hand=["Big Guy", "Offer"], red=2, blue=1, bria_out=True)
+    action = choose(s)
+    if action != {"pass": True}:
+        s = apply(s, action)
+    assert survives_attempt(s)
+
+
+RIFT = card("Rift", "Instant", "Return target nonland permanent you don't control to its owner's "
+            "hand.\nOverload {6}{U}", mana_cost="{1}{U}", identity="U")
+
+
+def test_one_sided_mass_removal_is_fuel():
+    from mtgpt.effects import effect_of
+    assert effect_of(RIFT).spares_you
+    s = timing_game(on_board=["Swiftspear"], hand=["Rift", "Opt"], deck_extra=(RIFT,))
+    for idx in s.command_zone:
+        s.tax[idx] = 20
+    s.hand = [i for i in s.hand if s.cards[i].name == "Rift"]
+    assert choose(s) == {"cast": "Rift"}
+
+
+ASSAULT = card("Assault", "Sorcery", "Untap all creatures that attacked this turn. After this main "
+               "phase, there is an additional combat phase.", mana_cost="{2}{R}{R}", identity="R")
+
+
+def test_an_extra_combat_is_not_bought_with_the_answers_color():
+    from mtgpt.goldfish import engine as eng
+    spells = (SWIFT, OFFER, ASSAULT, OPT)
+    deck = ResolvedDeck(commanders=(BRIA,), cards=tuple((1, s) for s in spells)
+                        + ((50, RED_LAND), (45, PRISM)))
+    goal = {"archetype": "custom", "thing": "commander", "win": NEVER,
+            "engine": {"Assault": {"extra_combat": "{2}{R}{R}"}},
+            "opponent_win": {"from_turn": 1, "every": [1, 1], "answers": ["counterspell"]}}
+
+    def board(red):
+        s = rigged(source=deck, land="Red Land", goal=goal, lands_in_play=red,
+                   hand=["Offer", "Assault"], on_board=["Swiftspear"])
+        idx = next(i for i in s.library if s.cards[i].name == "Prism Land")
+        s.library.remove(idx)
+        s.battlefield.append(eng.Permanent(card=idx, name="Prism Land", power=0.0,
+                                           is_creature=False, entered=0, is_land=True))
+        for p in s.battlefield:
+            p.entered = -1
+        return s, next(i for i in s.hand if s.cards[i].name == "Assault")
+
+    tight, idx = board(red=3)  # {2}{R}{R} from 3 red + blue: the blue goes
+    assert not eng._extra_combat_worth_it(tight, ("{2}{R}{R}", idx, None))
+    roomy, idx = board(red=4)  # 4 red pay it, the blue stays for Offer
+    assert eng._extra_combat_worth_it(roomy, ("{2}{R}{R}", idx, None))

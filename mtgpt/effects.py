@@ -178,6 +178,8 @@ class SimEffect:
     #: (free while you control one), "pitch:N" (exile N other blue cards from
     #: hand), "island" (return an Island you control). "" for none.
     alt_cost_kind: str = ""
+    #: Its removal only touches permanents you don't control (Cyclonic Rift).
+    spares_you: bool = False
     #: Creatures you control gain double strike this turn (Akroma's Will).
     double_strike: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
@@ -392,6 +394,7 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         double_striker=is_creature and "Double strike" in card.keywords,
         prowess=is_creature and "Prowess" in card.keywords,
         alt_cost_kind=_alt_cost_kind(text),
+        spares_you=bool(held & {"removal", "sweeper"}) and "you don't control" in text.lower(),
         double_strike=is_spell and bool(_TEAM_DOUBLE_STRIKE.search(text)),
         **extra,
     )

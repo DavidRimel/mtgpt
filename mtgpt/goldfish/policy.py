@@ -17,9 +17,9 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, Permanent, _alt_costs, answer_reserve, evaluate, army_gets_through, apply, available_mana, can_attack, devotion_to_blue, find_card,
+from .engine import (GameState, Permanent, _alt_costs, _units, alt_cost_payable, answer_reserve, evaluate, army_gets_through, apply, available_mana, can_attack, devotion_to_blue, find_card,
                      legal_actions, production, removal_engines, spell_builds_board, win_label)
-from .mana import parse_cost
+from .mana import parse_cost, plan_payment
 
 RAMP, COMMANDER, ENGINE, VALUE, OTHER = range(5)
 #: Ranks below every tier: a `hold` card cast because it wins this turn.
@@ -108,6 +108,9 @@ def choose(state: GameState) -> dict:
         rank = tier(state, idx)
         if rank is None and kind == "cast" and _fuel(state, idx):
             rank = OTHER
+        if (state.spell_engine and reserve and rank not in (None, "hold")
+                and not _answer_survives(state, action)):
+            continue  # a prowess deck never taps below its answer, colors included
         if rank not in (None, "hold", RAMP) and _hold_for_attackers(state, idx):
             continue
         if rank not in (None, "hold") and kind == "cast" and _completes_thing(state, idx):
@@ -156,6 +159,20 @@ def _hold_for_attackers(state: GameState, idx: int) -> bool:
 _MDFC_SPELL_AT_LANDS = 5
 
 
+def _answer_survives(state: GameState, action: dict) -> bool:
+    """After this action, could a held answer to a win attempt still be cast,
+    from untapped mana (colors counted) or its alternate cost?"""
+    after = apply(state, action)
+    after.looking_ahead = True
+    rule = after.goal.opponent_win
+    kinds = ({"removal", "sweeper"} if "removal" in rule.answers else set()) | (
+        {"counterspell"} if "counterspell" in rule.answers else set())
+    units = _units(after)
+    return any(alt_cost_payable(after, i)
+               or plan_payment(units, *parse_cost(after.cards[i].mana_cost)) is not None
+               for i in after.hand if after.cards[i].effect.held & kinds)
+
+
 def _fuel(state: GameState, idx: int) -> bool:
     """In a prowess deck, a card the pilot otherwise never casts is cast on its
     own turn for the trigger when a creature can attack: held removal (Bolt a
@@ -170,7 +187,8 @@ def _fuel(state: GameState, idx: int) -> bool:
     if card.is_mdfc_land and not held:
         lands = sum(1 for p in state.battlefield if p.is_land)
         return state.lands_played >= 1 and lands >= _MDFC_SPELL_AT_LANDS
-    if not held or not held <= {"removal"}:
+    removal_only = held <= {"removal"} or (held <= {"removal", "sweeper"} and card.effect.spares_you)
+    if not held or not removal_only:
         return False
     rule = state.goal.opponent_win
     if rule is not None and "removal" in rule.answers and state.turn >= rule.from_turn - 1:

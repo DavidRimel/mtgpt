@@ -79,8 +79,12 @@ def plan_payment(units: list[Unit], generic: int,
     for pip in range(len(pips)):
         if not assign(pip, set()):
             return None
-    # "*" marks mana that can't pay generic costs (Jegantha).
-    rest = [unit for unit in order if unit not in match and "*" not in units[unit].colors]
+    # "*" marks mana that can't pay generic costs (Jegantha). Generic takes the
+    # least flexible mana first — floating mana, then colorless before colored —
+    # so colors stay open for later pips; a Treasure is still spent last.
+    rest = sorted((unit for unit in order if unit not in match and "*" not in units[unit].colors),
+                  key=lambda i: (units[i].kind != "pool", units[i].kind == "treasure",
+                                 len(units[i].colors - {"C"}), _RANK[units[i].kind]))
     if len(rest) < generic:
         return None
     return list(match) + rest[:generic]
