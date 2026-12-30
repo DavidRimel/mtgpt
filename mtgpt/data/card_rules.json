@@ -272,6 +272,14 @@
       "note": "ETB: draw a card",
       "reviewed": "2026-10-01"
     },
+    "Balmor, Battlemage Captain": {
+      "status": "override",
+      "note": "1/3 flyer; each noncreature spell gives the team +1/+0 (trample irrelevant against walls)",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "team_pump_on_cast": 1
+      }
+    },
     "Banewhip Punisher": {
       "status": "parsed",
       "note": "one-shot creature removal; held as an answer",
@@ -542,6 +550,11 @@
       "rule": {
         "removal_engine": true
       }
+    },
+    "Case of the Ransacked Lab": {
+      "status": "ignored",
+      "note": "cost reduction and solve-draw unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Casualties of War": {
       "status": "parsed",
@@ -1177,6 +1190,11 @@
       "note": "2/1 flash flyer; its draw needs opponents' second draw (rare in a goldfish)",
       "reviewed": "2026-12-29"
     },
+    "Faithless Looting": {
+      "status": "parsed",
+      "note": "draw 2 (discard ignored); flashback unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Falkenrath Noble": {
       "status": "override",
       "note": "drain 1 on any creature death (targets one player; over-counted as each)",
@@ -1259,6 +1277,11 @@
       "note": "alt cost WUBRG, same as Jodah",
       "reviewed": "2026-10-01"
     },
+    "Flame of Anor": {
+      "status": "parsed",
+      "note": "held removal; draw mode modeled",
+      "reviewed": "2026-12-29"
+    },
     "Flawless Maneuver": {
       "status": "parsed",
       "note": "free protection that survives a wipe",
@@ -1304,6 +1327,11 @@
       "rule": {
         "mana_once": 3
       }
+    },
+    "Frolicking Familiar // Blow Off Steam": {
+      "status": "parsed",
+      "note": "flying body; adventure side unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Fyndhorn Elves": {
       "status": "parsed",
@@ -1573,6 +1601,16 @@
       "note": "1-drop Merfolk body; prepare/copy Brainstorm unmodeled",
       "reviewed": "2026-11-19"
     },
+    "Harnesser of Storms": {
+      "status": "override",
+      "note": "once a turn, impulse-draw off a spell (approximated as a draw)",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "noncreature_cast",
+        "draw": 1,
+        "once_per_turn": true
+      }
+    },
     "Hazel's Brewmaster": {
       "status": "parsed",
       "note": "graveyard hate; held per parser",
@@ -1786,6 +1824,11 @@
         "team_unblockable": true
       }
     },
+    "Into the Flood Maw": {
+      "status": "parsed",
+      "note": "held removal (bounce)",
+      "reviewed": "2026-12-29"
+    },
     "Into the Roil": {
       "status": "parsed",
       "note": "held removal (bounce); kicker draw",
@@ -1820,6 +1863,11 @@
       "status": "parsed",
       "note": "combo piece (Scurry Oak; Devoted Druid); win modeled by goal battlefield conditions",
       "reviewed": "2026-10-01"
+    },
+    "Izzet Charm": {
+      "status": "parsed",
+      "note": "held counterspell / draw mode",
+      "reviewed": "2026-12-29"
     },
     "Izzet Signet": {
       "status": "parsed",
@@ -2381,6 +2429,17 @@
         "flashback": "{5}{U}{U}"
       }
     },
+    "Murmuring Mystic": {
+      "status": "override",
+      "note": "1/1 flying Bird per instant/sorcery",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "instant_sorcery_cast",
+        "tokens": 1,
+        "token_type": "Bird",
+        "token_flying": true
+      }
+    },
     "Myojin of Night's Reach": {
       "status": "ignored",
       "note": "makes opponents discard hands",
@@ -2567,6 +2626,11 @@
       "note": "net one of W/B per turn",
       "reviewed": "2026-12-02"
     },
+    "Otterball Antics": {
+      "status": "ignored",
+      "note": "cast as spell fuel; its Otter token and flashback are unmodeled (sim gap: one-shot tokens on spells)",
+      "reviewed": "2026-12-29"
+    },
     "Pact of Negation": {
       "status": "parsed",
       "note": "free counterspell; once spent, pay {3}{U}{U} next upkeep or lose",
@@ -2713,6 +2777,11 @@
         "also_on": "attack",
         "lands": 1
       }
+    },
+    "Prismari Command": {
+      "status": "parsed",
+      "note": "held removal; other modes unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Professional Face-Breaker": {
       "status": "override",
@@ -2954,6 +3023,11 @@
         "treasure": 1
       }
     },
+    "Ruby Medallion": {
+      "status": "ignored",
+      "note": "red cost reduction unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Ruinous Ultimatum": {
       "status": "parsed",
       "note": "one-sided sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
@@ -3045,6 +3119,11 @@
         "land_types": "forest"
       }
     },
+    "Seething Song": {
+      "status": "parsed",
+      "note": "ritual: 5 red mana",
+      "reviewed": "2026-12-29"
+    },
     "Seize the Day": {
       "status": "override",
       "note": "untap one creature + extra combat (modeled as untap all; flashback ignored): overvalues slightly",
@@ -3066,6 +3145,11 @@
         "draw_once": 2,
         "treasure_once": 2
       }
+    },
+    "Serum Visions": {
+      "status": "parsed",
+      "note": "cantrip",
+      "reviewed": "2026-12-29"
     },
     "Seshiro the Anointed": {
       "status": "ignored",
@@ -3094,6 +3178,11 @@
     "Shatterskull Smashing // Shatterskull, the Hammer Pass": {
       "status": "parsed",
       "note": "MDFC: land face; spell face removal unmodeled",
+      "reviewed": "2026-12-29"
+    },
+    "Shore Up": {
+      "status": "parsed",
+      "note": "held protection",
       "reviewed": "2026-12-29"
     },
     "Silence": {
@@ -3157,6 +3246,11 @@
       "note": "tapped U rock",
       "reviewed": "2026-12-14"
     },
+    "Sleight of Hand": {
+      "status": "parsed",
+      "note": "look at 2, take 1",
+      "reviewed": "2026-12-29"
+    },
     "Slip Out the Back": {
       "status": "parsed",
       "note": "held protection (phase out)",
@@ -3218,6 +3312,11 @@
       "status": "parsed",
       "note": "tutor: instant or sorcery",
       "reviewed": "2026-10-01"
+    },
+    "Sorcerer Class": {
+      "status": "ignored",
+      "note": "class levels (loot, mana, ping) unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Soul Snuffers": {
       "status": "ignored",
@@ -3339,6 +3438,17 @@
       "status": "parsed",
       "note": "prowess body (keyword modeled); other text not relevant to a combat goldfish",
       "reviewed": "2026-12-29"
+    },
+    "Stormchaser's Talent": {
+      "status": "override",
+      "note": "level 1: a 1/1 Otter with prowess; levels 2-3 unmodeled",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "self_etb",
+        "tokens": 1,
+        "token_type": "Otter",
+        "token_prowess": true
+      }
     },
     "Stormsplitter": {
       "status": "parsed",
@@ -3495,6 +3605,14 @@
         "treasure_anthem": 2
       }
     },
+    "Tempest Angler": {
+      "status": "override",
+      "note": "a permanent +1/+1 counter per noncreature spell",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "grow_on_cast": 1
+      }
+    },
     "Tempting Contract": {
       "status": "override",
       "note": "a Treasure for each opponent who takes one: opponents' choice, estimated 2 of 3 (not modelable)",
@@ -3567,6 +3685,11 @@
         "removal_engine": true
       }
     },
+    "Thieving Otter": {
+      "status": "parsed",
+      "note": "2/2 body; draw on dealing damage unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Third Path Iconoclast": {
       "status": "override",
       "note": "1/1 Soldier artifact token per noncreature spell",
@@ -3624,6 +3747,11 @@
       "rule": {
         "anthem": 2
       }
+    },
+    "Thundertrap Trainer": {
+      "status": "parsed",
+      "note": "1/2 body; ETB dig for a noncreature card unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Time Stretch": {
       "status": "parsed",
