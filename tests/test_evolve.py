@@ -427,3 +427,24 @@ def test_search_keeps_role_counts_within_the_drift():
     for f in out["finalists"]:
         oxen = sum(q for n, q in f["genome"] if n.startswith("Ox "))
         assert 6 <= oxen <= 10  # 8 at the start, +/- max(1, round(1.6)) = 2
+
+
+def test_max_swaps_lets_children_jump_further(monkeypatch):
+    seen = []
+    real = ev.mutate
+
+    def spy(*a, **kw):
+        seen.append(kw["swaps"])
+        return real(*a, **kw)
+
+    monkeypatch.setattr(ev, "mutate", spy)
+    run_search(generations=2, max_swaps=6, confirm_games=60, finalists=1)
+    assert max(seen) > 3 and min(seen) >= 1 and max(seen) <= 6
+
+
+def test_cli_passes_max_swaps(monkeypatch, tmp_path):
+    from mtgpt import cli
+    seen = {}
+    monkeypatch.setattr(cli.api, "evolve", lambda root, slug, **kw: seen.update(kw) or {})
+    assert cli.main(["evolve", "--project", "x", "--root", str(tmp_path), "--max-swaps", "6"]) == 0
+    assert seen["settings"].max_swaps == 6

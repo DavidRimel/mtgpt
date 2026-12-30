@@ -190,6 +190,8 @@ class Settings:
     #: (user, 2026-12-30: 20%, at least 4).
     role_drift: float = 0.0
     role_drift_min: int = 4
+    #: The most swaps one mutation makes; small jumps stay twice as likely as 2.
+    max_swaps: int = 3
 
 
 def _new_short_colors(base: dict, mine: dict) -> list[str]:
@@ -338,7 +340,8 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
                 else:
                     cand = mutate(tournament(breeders), gene_pool=gene_pool,
                                   locked=locked, cards=cards, rng=rng,
-                                  swaps=rng.choice([1, 1, 2, 3]), land_bounds=land_bounds)
+                                  swaps=rng.choice([1, 1, *range(2, st.max_swaps + 1)]),
+                                  land_bounds=land_bounds)
                 if cand not in population and passes(cand):
                     child = cand
                     break
