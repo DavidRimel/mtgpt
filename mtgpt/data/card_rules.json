@@ -717,6 +717,11 @@
         "grants_flying": "Assassin"
       }
     },
+    "Crash Through": {
+      "status": "parsed",
+      "note": "cantrip; trample irrelevant against walls",
+      "reviewed": "2026-12-30"
+    },
     "Craterhoof Behemoth": {
       "status": "override",
       "note": "approx: ETB +X/+X as anthem 5 (blitzed: that turn only); haste kept",
@@ -779,9 +784,12 @@
       "reviewed": "2026-12-02"
     },
     "Cyclonic Rift": {
-      "status": "parsed",
-      "note": "removal/sweeper held as interaction in hand; spent by the disruption model; no target in a goldfish",
-      "reviewed": "2026-10-01"
+      "status": "override",
+      "note": "held removal; overloaded as a finisher it bounces every blocker this turn",
+      "reviewed": "2026-12-30",
+      "rule": {
+        "overload": "{6}{U}"
+      }
     },
     "Damage Control Crew": {
       "status": "override",
@@ -939,6 +947,11 @@
         "sac_cost": 1,
         "draw": 3
       }
+    },
+    "Disrupt": {
+      "status": "parsed",
+      "note": "held soft counter + cantrip",
+      "reviewed": "2026-12-30"
     },
     "Distant Melody": {
       "status": "override",
@@ -1611,6 +1624,15 @@
         "once_per_turn": true
       }
     },
+    "Haze of Rage": {
+      "status": "override",
+      "note": "creatures +1/+0 per copy (storm); buyback unmodeled",
+      "reviewed": "2026-12-30",
+      "rule": {
+        "team_pump_once": 1,
+        "storm": true
+      }
+    },
     "Hazel's Brewmaster": {
       "status": "parsed",
       "note": "graveyard hate; held per parser",
@@ -2190,6 +2212,14 @@
       "note": "counterspell held as an answer; its mana next turn is not modeled",
       "reviewed": "2026-10-01"
     },
+    "Mana Geyser": {
+      "status": "override",
+      "note": "R per tapped land opponents control, estimated 6 in a 4-player pod",
+      "reviewed": "2026-12-30",
+      "rule": {
+        "mana_once": 6
+      }
+    },
     "Mana Vault": {
       "status": "parsed",
       "note": "taps for {C}{C}{C} once; doesn't untap (paying 4 to untap is not modeled)",
@@ -2627,9 +2657,14 @@
       "reviewed": "2026-12-02"
     },
     "Otterball Antics": {
-      "status": "ignored",
-      "note": "cast as spell fuel; its Otter token and flashback are unmodeled (sim gap: one-shot tokens on spells)",
-      "reviewed": "2026-12-29"
+      "status": "override",
+      "note": "a 1/1 Otter with prowess; flashback unmodeled",
+      "reviewed": "2026-12-30",
+      "rule": {
+        "tokens_once": 1,
+        "token_type": "Otter",
+        "token_prowess": true
+      }
     },
     "Pact of Negation": {
       "status": "parsed",
@@ -3156,6 +3191,11 @@
       "note": "snake anthem + combat draw; no combat model for tokens",
       "reviewed": "2026-10-01"
     },
+    "Shadow Rift": {
+      "status": "parsed",
+      "note": "cantrip; its shadow grant (one creature evasive) unmodeled",
+      "reviewed": "2026-12-30"
+    },
     "Shared Animosity": {
       "status": "override",
       "note": "each animated Treasure +1 per other attacking Treasure",
@@ -3622,6 +3662,14 @@
         "treasure": 2
       }
     },
+    "Temur Battle Rage": {
+      "status": "override",
+      "note": "biggest attacker gains double strike (trample irrelevant vs walls)",
+      "reviewed": "2026-12-30",
+      "rule": {
+        "double_strike_one": true
+      }
+    },
     "Terminate": {
       "status": "parsed",
       "note": "held removal",
@@ -3828,6 +3876,14 @@
         "draw": 1
       }
     },
+    "Twinferno": {
+      "status": "override",
+      "note": "double-strike mode; the copy mode unmodeled",
+      "reviewed": "2026-12-30",
+      "rule": {
+        "double_strike_one": true
+      }
+    },
     "Ty Lee, Chi Blocker": {
       "status": "parsed",
       "note": "prowess body (keyword modeled); other text unmodeled",
@@ -3966,6 +4022,11 @@
         "on": "creature_etb",
         "drain": 1
       }
+    },
+    "Warlord's Fury": {
+      "status": "parsed",
+      "note": "cantrip; first strike irrelevant in a goldfish",
+      "reviewed": "2026-12-30"
     },
     "Warren Soultrader": {
       "status": "parsed",
