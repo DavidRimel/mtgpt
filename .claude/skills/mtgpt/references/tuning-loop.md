@@ -99,7 +99,15 @@ The default way to tune. One cycle:
    card plays as filler). Tag `goal_like` yourself and show the user every tag at the
    checkpoint (user's rule). `locked` cards are never cut. Every pool card must pass
    `goldfish-scan` (no `needs_review`): scan `pool` cards with the deck before the run.
-2. **Run.** `python3 -m mtgpt.cli evolve --project <slug>` (defaults: population 32,
+2. **Fitness.** Evolve ranks and keeps by `fitness`, a weighted sum of 0–1 metrics
+   (user, 2026-12-29): wins by the target round .30, progress (life lost by then ÷ the
+   win's life threshold, capped at 1) .25, keeps (1 − mulligan) .10, on curve .10,
+   covered .10, removal answered (`stopped_by_protection_rate`) .10, recovery
+   (`win_rate_after_event`) .05, lost to opponents −.10. A part with no value gives its
+   weight to wins. A goal may re-weight parts: `"fitness": {"wins": 0.4}`. A new short
+   color is never kept. The manual `scorecard` verdict still judges win % + guards and
+   only displays `fitness`.
+3. **Run.** `python3 -m mtgpt.cli evolve --project <slug>` (defaults: population 32,
    20 generations, stop after 5 without a 1.5-point gain, all cores but two). Each
    generation screens new versions at 500 games, races the top third to 2000, keeps the
    best 4, and breeds the rest by swaps and crossover; the top 3 are then judged against
@@ -111,12 +119,13 @@ The default way to tune. One cycle:
    of a winner must use a `--seed` no run has used (not the default 1). Confirmation runs
    twice per deck and must agree; a disagreement or repeated worker death stops the run
    with nothing saved (rerun with `--workers 1`).
-3. **Pilot 5 games** of the run's best list (the saved winner, else the top finalist) with
+4. **Pilot 5 games** of the run's best list (the saved winner, else the top finalist) with
    `goldfish-new` / `goldfish-step`. Note how it plays and where it fails (`project log`).
-4. **Grow the pool.** Research cards that fix those failures (`references/research.md`),
+5. **Grow the pool.** Research cards that fix those failures (`references/research.md`),
    scan them, record card rules, and add them to `pool.json` and `research.md`.
-5. **Checkpoint.** Report the generation curve, finalists' verdicts and swaps, the pilot
-   notes, and the `goal_like` tags added. The user chooses continue, change direction, or stop.
+6. **Checkpoint.** Report the generation curve, each finalist's swaps and its
+   `breakdown` table (every metric, start vs finalist, on fresh seeds), the pilot notes,
+   and the `goal_like` tags added. Decide the next step from the individual metrics. The user chooses continue, change direction, or stop.
 
 This replaces "pilot every 10 versions": every cycle pilots.
 

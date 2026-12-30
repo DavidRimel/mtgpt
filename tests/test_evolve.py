@@ -249,15 +249,14 @@ def test_a_worker_that_keeps_dying_gives_up_with_a_clear_error(tmp_path, monkeyp
         ev.run_tasks(square_or_die, [(str(tmp_path / "f"), 3)], workers=2)
 
 
-def test_confirmation_matches_run_scorecard():
+def test_confirmation_matches_a_fresh_scorecard_run():
     from mtgpt import scorecard as sc
     out = run_search(generations=2, finalists=2)
     for f in out["finalists"]:
         d = ev.build_deck(f["genome"], SLOW.commanders, ALL)
-        judged = sc.run_scorecard([SLOW, d], FAST_GOAL, bracket=3, games=200, seed=1001,
-                                  confirm_games=200)
-        assert f["verdict"] == judged["verdict"]["verdict"]
-        assert f["fresh_primary"] == judged["after"]["primary"]
+        fresh = sc.score_deck(d, FAST_GOAL, games=200, seed=1001, round_=out["target_round"])[0]
+        assert f["fresh_fitness"] == fresh["fitness"]
+        assert f["fresh_primary"] == fresh["primary"]
 
 
 def test_a_worker_error_is_retried_like_a_dead_worker(tmp_path):
@@ -288,12 +287,32 @@ def test_confirmation_runs_twice_and_refuses_disagreeing_results(monkeypatch):
         run_search(generations=1, finalists=1, confirm_games=60)
 
 
-def test_rank_puts_a_guard_breaker_below_the_start():
-    base = {"primary": 0.30, "on_curve": 0.80, "covered": 0.5, "opponent_loss": 0.0,
-            "mulligan": 0.10, "short_colors": []}
-    breaker = dict(base, primary=0.40, mulligan=0.20)
-    clean = dict(base, primary=0.31)
-    assert ev.rank_key(base, breaker) < ev.rank_key(base, base) < ev.rank_key(base, clean)
+def test_rank_orders_by_fitness():
+    base = {"fitness": 0.30, "short_colors": []}
+    assert ev.rank_key(base, dict(base, fitness=0.25)) < ev.rank_key(base, base) \
+        < ev.rank_key(base, dict(base, fitness=0.31))
+
+
+def test_a_new_short_color_ranks_below_any_fitness():
+    base = {"fitness": 0.30, "short_colors": []}
+    short = dict(base, fitness=0.90, short_colors=["U"])
+    assert ev.rank_key(base, short) < ev.rank_key(base, dict(base, fitness=0.0))
+
+
+def test_fitness_verdict_keep_mixed_revert():
+    base = {"fitness": 0.30, "short_colors": []}
+    assert ev.fitness_verdict(base, dict(base, fitness=0.32))["verdict"] == "keep"
+    assert ev.fitness_verdict(base, dict(base, fitness=0.305))["verdict"] == "mixed"
+    assert ev.fitness_verdict(base, dict(base, fitness=0.29))["verdict"] == "revert"
+    short = dict(base, fitness=0.50, short_colors=["R"])
+    assert ev.fitness_verdict(base, short)["verdict"] == "revert"
+
+
+def test_finalists_carry_a_metric_breakdown():
+    out = run_search(generations=2, finalists=1, confirm_games=60)
+    b = out["finalists"][0]["breakdown"]
+    assert {"fitness", "wins", "progress", "keeps", "on_curve", "covered"} <= set(b)
+    assert all(len(v) == 2 for v in b.values())
 
 
 def test_each_run_gets_its_own_seeds(project):
@@ -344,6 +363,6 @@ def test_old_finalists_with_another_land_count_are_not_seeds(project, monkeypatc
 def test_finalists_carry_the_verdict_details_and_weaknesses():
     out = run_search(generations=2, finalists=1, confirm_games=60)
     f = out["finalists"][0]
-    assert {"verdict", "primary_delta", "broken_guards"} <= set(f["judged"])
+    assert {"verdict", "fitness_delta", "new_short_colors"} <= set(f["judged"])
     assert isinstance(f["weaknesses"], list)
     assert out["start_fresh_primary"] is not None

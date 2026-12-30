@@ -26,7 +26,7 @@ from .goldfish.engine import DEFAULT_TURN_CAP, prepare
 from .models import Card, ResolvedDeck
 from .roles import load_roles
 from .scorecard import (KEEP_MARGIN, floors, legality, score_deck,
-                        target_round, verdict, weaknesses)
+                        target_round, weaknesses)
 
 Genome = tuple[tuple[str, int], ...]
 
@@ -171,10 +171,37 @@ class Settings:
     tournament: int = 3
 
 
+def _new_short_colors(base: dict, mine: dict) -> list[str]:
+    return sorted(set(mine.get("short_colors") or ()) - set(base.get("short_colors") or ()))
+
+
 def rank_key(base: dict, mine: dict) -> tuple[bool, float]:
-    """Sort key against the start's score at the same game count: a genome that
-    breaks a scorecard guard ranks below every one that doesn't."""
-    return (not verdict(base, mine)["broken_guards"], mine["primary"] or 0.0)
+    """Sort key against the start's score at the same game count: fitness, with a
+    new short color (a structural mana break) below every fitness."""
+    return (not _new_short_colors(base, mine), mine["fitness"])
+
+
+def fitness_verdict(before: dict, after: dict) -> dict:
+    """keep when fitness rises by KEEP_MARGIN; revert when it falls or a color goes
+    short; otherwise mixed. Evolve's keep rule (the manual scorecard keeps its own)."""
+    delta = round(after["fitness"] - before["fitness"], 6)
+    short = _new_short_colors(before, after)
+    result = "revert" if delta < 0 or short else "keep" if delta >= KEEP_MARGIN else "mixed"
+    return {"verdict": result, "fitness_delta": delta, "new_short_colors": short}
+
+
+#: The metrics a finalist's breakdown reports, start against finalist.
+BREAKDOWN = (("fitness", "fitness"), ("wins", "primary"), ("progress", "progress"),
+             ("win_rate", "win_rate"), ("keeps", "mulligan"), ("on_curve", "on_curve"),
+             ("covered", "covered"), ("answered_removal", "protection_stopped"),
+             ("recovery", "win_after_event"), ("opponent_loss", "opponent_loss"))
+
+
+def _breakdown(before: dict, after: dict) -> dict:
+    def value(sc, key, field):
+        v = sc.get(field)
+        return None if v is None else (1.0 - v if key == "keeps" else v)
+    return {key: [value(before, key, f), value(after, key, f)] for key, f in BREAKDOWN}
 
 
 def _score_task(deck, goal, games, seed, round_, turns, disruption) -> dict:
@@ -282,14 +309,14 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
             [start_g, *elites, *screened[:math.ceil(len(screened) / 3)]]))
         evaluate(racers, st.race_games)
         raced = sorted(racers, key=lambda g: rank(g, st.race_games), reverse=True)
-        top = cache[(raced[0], st.race_games)]["primary"] or 0.0
+        top = cache[(raced[0], st.race_games)]["fitness"]
         history.append({
             "generation": generation, "best": top,
-            "median": statistics.median(cache[(g, st.screen_games)]["primary"] or 0.0
+            "median": statistics.median(cache[(g, st.screen_games)]["fitness"]
                                         for g in population),
             "evaluated": len(population), "rejected": rejected})
         if progress:
-            progress(f"generation {generation}: best {top:.3f}, "
+            progress(f"generation {generation}: best fitness {top:.3f}, "
                      f"{len(population)} decks, {rejected} rejected")
         rejected = 0
         if best is None or top >= best + KEEP_MARGIN:
@@ -314,16 +341,20 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
             "genome": g,
             "swaps": {"in": sorted((mine_c - start_c).elements()),
                       "out": sorted((start_c - mine_c).elements())},
-            "search_primary": cache[(g, st.race_games)]["primary"],
+            "search_fitness": cache[(g, st.race_games)]["fitness"],
+            "fresh_fitness": mine["fitness"],
             "fresh_primary": mine["primary"],
-            "verdict": (judged := verdict(start_fresh, mine))["verdict"],
+            "verdict": (judged := fitness_verdict(start_fresh, mine))["verdict"],
             "judged": judged,
+            "breakdown": _breakdown(start_fresh, mine),
             "weaknesses": weaknesses(mine),
             "impact": impact,
         })
     keeps = [i for i, f in enumerate(finalists) if f["verdict"] == "keep"]
-    winner = max(keeps, key=lambda i: finalists[i]["fresh_primary"] or 0.0) if keeps else None
+    winner = max(keeps, key=lambda i: finalists[i]["fresh_fitness"]) if keeps else None
     return {"target_round": round_,
             "start_primary": cache[(start_g, st.race_games)]["primary"],
             "start_fresh_primary": start_fresh["primary"] if start_fresh else None,
+            "start_fitness": cache[(start_g, st.race_games)]["fitness"],
+            "start_fresh_fitness": start_fresh["fitness"] if start_fresh else None,
             "generations": history, "finalists": finalists, "winner": winner}
