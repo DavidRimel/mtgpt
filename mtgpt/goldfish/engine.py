@@ -187,6 +187,8 @@ class GameState:
     spell_engine: bool = False
     #: Spells cast this turn, for "your second spell each turn" (Jori En).
     spells_this_turn: int = 0
+    #: Your biggest attacker has double strike this turn (Temur Battle Rage).
+    double_strike_one: bool = False
     #: Each creature that connects this turn makes a Treasure (Great Train Heist).
     combat_treasures: bool = False
     #: Set while a tutor waits for its choice: the tutor's restriction.
@@ -369,14 +371,21 @@ def _blocker_band(goal: Goal, turn: int):
     return next((b for b in reversed(goal.blockers) if b.from_turn <= turn), None)
 
 
+def adds_modes_only(spec) -> bool:
+    """A rule that only adds a way to use the card (transmute, overload): the
+    card otherwise plays as parsed, and the rule doesn't make it an engine piece."""
+    return bool(spec.transmute or spec.overload) and spec == type(spec)(
+        transmute=spec.transmute, overload=spec.overload)
+
+
 def _overridden(info: CardInfo, spec) -> CardInfo:
     """An engine override replaces the parsed effect: only the card's body
     (power, equipment bonus) and land face survive, so its text's draw, mana,
     and interaction no longer apply on top of the override. The override's own
     `mana` becomes the card's mana. A rule that only adds transmute keeps the
     parsed effect: transmute is an extra way to use the card."""
-    if spec.transmute and spec == type(spec)(transmute=spec.transmute):
-        return info
+    if adds_modes_only(spec):
+        return info  # the rule only adds a mode: the parsed effect stays
     e = info.effect
     return replace(info, effect=SimEffect(power=e.power, power_bonus=e.power_bonus,
                                           land_colors=e.land_colors,
@@ -467,6 +476,8 @@ def legal_actions(state: GameState) -> list[dict]:
         actions.append({"flashback": name})
     for name in _transmutes(state, units):
         actions.append({"transmute": name})
+    for name in _overloads(state, units):
+        actions.append({"overload": name})
     if _has_tag(state, "sac_outlet"):
         for name in sorted({p.name for p in state.battlefield if p.is_creature}):
             actions.append({"sacrifice": name})
@@ -636,6 +647,8 @@ def apply(state: GameState, action: dict, *, in_place: bool = False) -> GameStat
         _flashback(s, action["flashback"])
     elif "transmute" in action:
         _transmute(s, action["transmute"])
+    elif "overload" in action:
+        _overload(s, action["overload"])
     elif "put_back" in action:
         _put_back(s, action["put_back"])
     elif "tutor" in action:
@@ -813,6 +826,22 @@ def _resolve(s: GameState, idx: int, *, from_hand: bool = False, blitz: bool = F
         for _, other in list(_board_specs(s)):
             _make_treasures(s, other.wheel_treasure)
             _draw(s, other.wheel_draw)
+    if spec is not None and spec.team_pump_once:
+        copies = s.spells_this_turn if spec.storm else 1  # storm: one per earlier spell, plus itself
+        for perm in s.battlefield:
+            if perm.is_creature:
+                perm.temp_power += spec.team_pump_once * copies
+    if spec is not None and spec.double_strike_one:
+        s.double_strike_one = True
+    if spec is not None and spec.tokens_once:
+        for _ in range(spec.tokens_once):
+            token = Permanent(card=None, name="Token", power=spec.token_power, is_creature=True,
+                              entered=s.turn_index, token_type=spec.token_type,
+                              flying=spec.token_flying, prowess=spec.token_prowess)
+            s.battlefield.append(token)
+            _fire(s, "creature_etb", exclude=token, subject=token)
+            _fire(s, "token_created")
+        _fire(s, "tokens_created")
     if spec is not None and spec.clear_blockers:
         s.walls_down_turn = s.turn  # the bounce clears the ground this turn
     if spec is not None and spec.clear_blockers and s.blocker_rolls.get(s.turn):
@@ -1323,6 +1352,7 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
     s.double_strike = False
     s.unblockable_grants = 0
     s.spells_this_turn = 0
+    s.double_strike_one = False
     for perm in s.battlefield:
         perm.temp_power = 0.0
     s.combat_treasures = False
@@ -1406,6 +1436,35 @@ def _flashback(s: GameState, name: str) -> None:
     s.log.append(f"T{s.turn}: flashback {name} ({len(plan)} mana)")
     _fire_cast(s, card)
     _resolve(s, idx, exile=True)
+
+
+def _overloads(s: GameState, units: list[Unit]) -> list[str]:
+    names = []
+    for idx in _first_of_each(s, s.hand):
+        spec = s.goal.engine_for(s.cards[idx].name)
+        if spec is not None and spec.overload and plan_payment(
+                units, *parse_cost(spec.overload)) is not None:
+            names.append(s.cards[idx].name)
+    return names
+
+
+def _overload(s: GameState, name: str) -> None:
+    """Cast for the overload cost: every opponent's blocker is bounced this turn."""
+    idx = find_card(s, name, s.hand)
+    spec = s.goal.engine_for(name)
+    units = _units(s)
+    plan = plan_payment(units, *parse_cost(spec.overload))
+    _spend(s, plan, units)
+    s.hand.remove(idx)
+    s.graveyard.append(idx)
+    s.spent_this_turn[_spend_category(s, idx)] += len(plan)
+    s.cast_names.append(name)
+    s.used.setdefault(idx, s.turn)
+    s.log.append(f"T{s.turn}: overload {name} ({len(plan)} mana): blockers bounced")
+    _fire_cast(s, s.cards[idx])
+    s.walls_down_turn = s.turn
+    if s.blocker_rolls.get(s.turn):
+        s.blocker_rolls[s.turn] = (0,) * len(s.blocker_rolls[s.turn])
 
 
 def _transmute(s: GameState, name: str) -> None:
@@ -1886,6 +1945,8 @@ def _combat_once(s: GameState) -> list[Permanent] | None:
     units = _strikers(s, eligible, army)
     _pick_unblockable_one(s, units)
     _pick_unblockable_cast(s, units)
+    if s.double_strike_one and units:
+        max(units, key=lambda u: u.power).double = True
     if _walled(s):
         units = [u for u in units if _gets_through(s, u)]
     if s.goal.blockers and units:
@@ -2748,6 +2809,7 @@ def to_dict(s: GameState) -> dict:
         "combat_treasures": s.combat_treasures,
         "unblockable_grants": s.unblockable_grants,
         "spells_this_turn": s.spells_this_turn,
+        "double_strike_one": s.double_strike_one,
         "spell_engine": s.spell_engine,
         "pending_tutor": s.pending_tutor,
         "pending_put_back": s.pending_put_back,
@@ -2855,6 +2917,7 @@ def _from_dict(data: dict) -> GameState:
     plain["combat_treasures"] = data.get("combat_treasures", False)
     plain["unblockable_grants"] = data.get("unblockable_grants", 0)
     plain["spells_this_turn"] = data.get("spells_this_turn", 0)
+    plain["double_strike_one"] = data.get("double_strike_one", False)
     plain["spell_engine"] = data.get("spell_engine", False)
     plain["commander_casts"] = data.get("commander_casts", 0)
     plain["graveyard_cast_used"] = data.get("graveyard_cast_used", False)

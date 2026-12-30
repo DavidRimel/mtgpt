@@ -17,7 +17,7 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, Permanent, _alt_costs, _units, alt_cost_payable, answer_reserve, evaluate, army_gets_through, apply, available_mana, can_attack, devotion_to_blue, find_card,
+from .engine import (GameState, Permanent, _alt_costs, _units, adds_modes_only, alt_cost_payable, answer_reserve, evaluate, army_gets_through, apply, available_mana, can_attack, devotion_to_blue, find_card,
                      legal_actions, production, removal_engines, spell_builds_board, win_label)
 from .mana import parse_cost, plan_payment
 
@@ -77,6 +77,12 @@ def choose(state: GameState) -> dict:
 
     if not state.looking_ahead and _hold_for_extra_combat(state, legal):
         return {"pass": True}
+
+    # Overload a finisher (Cyclonic Rift) when the walls hold back attackers.
+    if not state.looking_ahead:
+        for action in legal:
+            if "overload" in action and _overload_worth_it(state, action["overload"]):
+                return action
 
     # Double strike for the team (Akroma's Will) is held as protection unless
     # casting it wins this round.
@@ -173,6 +179,30 @@ def _answer_survives(state: GameState, action: dict) -> bool:
                for i in after.hand if after.cards[i].effect.held & kinds)
 
 
+#: Ground attackers the walls must be holding back before an overload is worth it.
+_OVERLOAD_MIN_ATTACKERS = 2
+
+
+def _overload_worth_it(state: GameState, name: str) -> bool:
+    """Bounce the blockers when the table is walled, at least two ground
+    attackers are ready, and an answer to a near win attempt stays in hand."""
+    from .engine import _walled
+    if not _walled(state):
+        return False
+    ready = [p for p in state.battlefield if can_attack(state, p)
+             and not (p.flying or (p.card is not None and state.cards[p.card].effect.flying))]
+    if len(ready) < _OVERLOAD_MIN_ATTACKERS:
+        return False
+    rule = state.goal.opponent_win
+    if rule is not None and state.turn >= rule.from_turn - 1:
+        kinds = ({"removal", "sweeper"} if "removal" in rule.answers else set()) | (
+            {"counterspell"} if "counterspell" in rule.answers else set())
+        idx = find_card(state, name, state.hand)
+        if not any(i != idx and state.cards[i].effect.held & kinds for i in state.hand):
+            return False
+    return True
+
+
 def _fuel(state: GameState, idx: int) -> bool:
     """In a prowess deck, a card the pilot otherwise never casts is cast on its
     own turn for the trigger when a creature can attack: held removal (Bolt a
@@ -252,7 +282,9 @@ def tier(state: GameState, idx: int):
         return "hold"
     if card.is_commander:
         return _COMMANDER_ON_CURVE if state.turn >= state.goal.commander_turn else COMMANDER
-    named = spec is not None or card.name in _plan_names(state)
+    # An overload-only rule adds a finisher mode; it doesn't make the card an engine piece.
+    named = (spec is not None and not (spec.overload and adds_modes_only(spec))
+             ) or card.name in _plan_names(state)
     if not named and card.effect.held and not card.is_permanent:
         return None
     if spec is not None and spec.extra_combat and not card.is_permanent:

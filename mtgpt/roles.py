@@ -235,6 +235,12 @@ def role_floors(before: ResolvedDeck, after: ResolvedDeck, roles: Roles
                 if not rc.role.standard and rc.role.target is not None
                 and rc.count < rc.role.target[0]
                 and rc.count < was[rc.role.name]]
+    rejected += [f"{rc.role.name}: {rc.count} is above the maximum {rc.role.target[1]} "
+                 f"(was {was[rc.role.name]})"
+                 for rc in now["roles"]
+                 if not rc.role.standard and rc.role.target is not None
+                 and rc.count > rc.role.target[1]
+                 and rc.count > was[rc.role.name]]
     old_names = {card.name for _, card in before.cards}
     warnings = [f"untagged: {name}" for name in now["untagged"] if name not in old_names]
     return rejected, warnings

@@ -60,6 +60,7 @@ FITNESS_KEYS = ("wins", "progress", "keeps", "on_curve", "covered", "answered_re
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
 _INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage", "grow_on_cast",
+                     "team_pump_once", "tokens_once",
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
@@ -79,7 +80,8 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
                      "exile_self", "wheel", "self_combat", "attack_treasure_damage",
                      "extra_combat_hit", "extra_combat_sac", "empty_draw_wins",
-                     "team_prowess", "unblockable_on_cast", "token_prowess")
+                     "team_prowess", "unblockable_on_cast", "token_prowess", "storm",
+                     "double_strike_one")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "trigger_double",
@@ -300,6 +302,17 @@ class EngineSpec:
     #: Cast again from the graveyard for this cost, then exiled (Multiversal
     #: Recruitment: "{5}{U}{U}").
     flashback: str | None = None
+    #: An alternate, bigger mode cast as a finisher: pay this to bounce every
+    #: blocker this turn (Cyclonic Rift). The card keeps its parsed effect.
+    overload: str | None = None
+    #: A spell's one-shot pump: +N power to each creature you control this turn
+    #: (Haze of Rage), once per copy when `storm`.
+    team_pump_once: int = 0
+    storm: bool = False
+    #: Your biggest attacker gains double strike this turn (Temur Battle Rage).
+    double_strike_one: bool = False
+    #: A spell makes N tokens on resolution (Otterball Antics); token_* fields apply.
+    tokens_once: int = 0
     #: Transmute: pay this and discard the card from hand, sorcery speed, to
     #: search for a card with the same mana value (Muddle the Mixture: "{1}{U}{U}").
     transmute: str | None = None
@@ -662,6 +675,10 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         if flashback is not None and not (isinstance(flashback, str) and _MANA_COST.fullmatch(flashback)):
             raise GoalError(f"{where}.flashback", "must be a mana cost in symbols, e.g. \"{5}{U}{U}\"",
                             [flashback])
+        overload = spec.get("overload")
+        if overload is not None and not (isinstance(overload, str) and _MANA_COST.fullmatch(overload)):
+            raise GoalError(f"{where}.overload", "must be a mana cost in symbols, e.g. \"{6}{U}\"",
+                            [overload])
         transmute = spec.get("transmute")
         if transmute is not None and not (isinstance(transmute, str) and _MANA_COST.fullmatch(transmute)):
             raise GoalError(f"{where}.transmute", "must be a mana cost in symbols, e.g. \"{1}{U}{U}\"",
@@ -688,7 +705,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
             extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
-            flashback=flashback, transmute=transmute, dig_type=dig_type.lower(),
+            flashback=flashback, transmute=transmute, overload=overload, dig_type=dig_type.lower(),
             land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools, **types,
