@@ -176,8 +176,8 @@
     },
     "Archmage Emeritus": {
       "status": "override",
-      "note": "magecraft: draw per instant/sorcery cast (copies not modeled)",
-      "reviewed": "2026-12-14",
+      "note": "magecraft: draw a card per instant/sorcery (copies ignored)",
+      "reviewed": "2026-12-29",
       "rule": {
         "on": "instant_sorcery_cast",
         "draw": 1
@@ -334,6 +334,15 @@
       "status": "parsed",
       "note": "dork, any color",
       "reviewed": "2026-10-01"
+    },
+    "Birgi, God of Storytelling // Harnfel, Horn of Bounty": {
+      "status": "override",
+      "note": "R per spell cast, approximated as a Treasure",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "spell_cast",
+        "treasure": 1
+      }
     },
     "Birthing Ritual": {
       "status": "override",
@@ -623,6 +632,11 @@
       "note": "stax on artifact abilities (hits opponents' rocks); not a win-attempt answer",
       "reviewed": "2026-10-01"
     },
+    "Commandeer": {
+      "status": "parsed",
+      "note": "held counterspell-like answer (alt cost unmodeled)",
+      "reviewed": "2026-12-29"
+    },
     "Conflux": {
       "status": "parsed",
       "note": "five tutors (the one-of-each-color constraint is approximated)",
@@ -775,6 +789,11 @@
       "status": "ignored",
       "note": "tap + blight 1: surveil 1 each turn (a Hapatra snake each turn); snakes and surveil not modeled",
       "reviewed": "2026-10-02"
+    },
+    "Daze": {
+      "status": "parsed",
+      "note": "held counterspell (alt cost unmodeled)",
+      "reviewed": "2026-12-29"
     },
     "Deadly Dispute": {
       "status": "parsed",
@@ -1820,6 +1839,16 @@
       "note": "alt cost WUBRG for every spell while on the battlefield",
       "reviewed": "2026-10-01"
     },
+    "Jori En, Ruin Diver": {
+      "status": "override",
+      "note": "a card a turn off spells (fires on the first spell, not the second: approximation)",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "on": "spell_cast",
+        "draw": 1,
+        "once_per_turn": true
+      }
+    },
     "Junji, the Midnight Sky": {
       "status": "override",
       "note": "dies: reanimate the best creature (non-Dragon restriction ignored)",
@@ -2728,6 +2757,11 @@
         "token_type": "Otter"
       }
     },
+    "Ral, Monsoon Mage // Ral, Leyline Prodigy": {
+      "status": "ignored",
+      "note": "2/2 body; cost reduction and transform unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Rampant Rejuvenator": {
       "status": "override",
       "note": "dies: basics equal to power (2/2 + two counters = 4); sim puts them in tapped",
@@ -3224,6 +3258,11 @@
       "note": "-1/-1 on ETB/attack to opponents' creatures",
       "reviewed": "2026-10-01"
     },
+    "Sprite Dragon": {
+      "status": "parsed",
+      "note": "1/1 flying haste body; its permanent +1/+1 counters per spell are unmodeled (undervalued)",
+      "reviewed": "2026-12-29"
+    },
     "Staff of Compleation": {
       "status": "parsed",
       "note": "pay-life mana/draw/proliferate; one mana modeled",
@@ -3714,6 +3753,11 @@
         "on": "creature_dies",
         "drain": 1
       }
+    },
+    "Veyran, Voice of Duality": {
+      "status": "parsed",
+      "note": "body; magecraft self-pump and trigger doubling unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Victimize": {
       "status": "override",
