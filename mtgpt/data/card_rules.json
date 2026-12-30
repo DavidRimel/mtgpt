@@ -286,6 +286,11 @@
         "anthem_type": "Merfolk"
       }
     },
+    "Baral, Chief of Compliance": {
+      "status": "ignored",
+      "note": "1/3 body; cost reduction and loot-on-counter unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Bastion of Remembrance": {
       "status": "override",
       "note": "drain 1 each opponent when your creature dies; its one ETB token not modeled",
@@ -487,6 +492,11 @@
         "on": "self_etb",
         "mass_reanimate": "bringer"
       }
+    },
+    "Burst Lightning": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-12-29"
     },
     "Cackling Counterpart": {
       "status": "override",
@@ -920,6 +930,11 @@
       "note": "uncounterable counter for a noncreature spell; held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Drake Hatcher": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Drift of Phantasms": {
       "status": "override",
       "note": "0/5 flying wall + transmute: finds a 3-drop (Laboratory Maniac)",
@@ -1155,6 +1170,11 @@
       "note": "flyers +1/+1: flying not tracked by the sim (sim gap)",
       "reviewed": "2026-11-19"
     },
+    "Fear of Missing Out": {
+      "status": "parsed",
+      "note": "2/3 body with rummage on ETB; delirium extra combat unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Feed the Swarm": {
       "status": "parsed",
       "note": "removal held",
@@ -1175,6 +1195,11 @@
       "note": "free counterspell (noncreature) held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Fiery Impulse": {
+      "status": "parsed",
+      "note": "held removal",
+      "reviewed": "2026-12-29"
+    },
     "Finale of Devastation": {
       "status": "parsed",
       "note": "X tutor: creature of MV X or less onto the battlefield (graveyard option and X>=10 pump not modeled)",
@@ -1183,6 +1208,11 @@
     "Fire // Ice": {
       "status": "ignored",
       "note": "removal/tap + cantrip; not held",
+      "reviewed": "2026-12-29"
+    },
+    "Firebending Student": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
       "reviewed": "2026-12-29"
     },
     "Fist of Suns": {
@@ -1481,6 +1511,11 @@
         "islands_everywhere": true
       }
     },
+    "Harmonic Prodigy": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Harmonized Crescendo": {
       "status": "override",
       "note": "approx: draw 4 (Merfolk count); convoke unmodeled",
@@ -1498,6 +1533,11 @@
       "status": "parsed",
       "note": "graveyard hate; held per parser",
       "reviewed": "2026-10-01"
+    },
+    "Heartfire Immolator": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Hedron Crab": {
       "status": "override",
@@ -1843,6 +1883,11 @@
       "status": "parsed",
       "note": "MDFC: fight removal or G land",
       "reviewed": "2026-10-01"
+    },
+    "Khenra Spellspear // Gitaxian Spellstalker": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Kindred Discovery": {
       "status": "override",
@@ -2630,6 +2675,11 @@
       "note": "instant creature/artifact removal; held as an answer",
       "reviewed": "2026-10-01"
     },
+    "Pyre Rhymer // Molten Tide": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Pyrewood Gearhulk": {
       "status": "override",
       "note": "ETB +2/+2 team as anthem 2 (blitzed: that turn only)",
@@ -3085,6 +3135,11 @@
       "note": "held removal; land untap unmodeled",
       "reviewed": "2026-11-19"
     },
+    "Snapback": {
+      "status": "parsed",
+      "note": "held removal (bounce)",
+      "reviewed": "2026-12-29"
+    },
     "Sol Ring": {
       "status": "parsed",
       "note": "taps for {C}{C}",
@@ -3178,6 +3233,11 @@
       "status": "parsed",
       "note": "sacrificed at upkeep to put a missing enchantment the goal names on top; its {1} cost is ignored",
       "reviewed": "2026-10-01"
+    },
+    "Stern Scolding": {
+      "status": "parsed",
+      "note": "held counterspell",
+      "reviewed": "2026-12-29"
     },
     "Stock Up": {
       "status": "parsed",
@@ -3480,6 +3540,11 @@
         "mana_colors": "U"
       }
     },
+    "Thunderclap Drake": {
+      "status": "parsed",
+      "note": "2/3 flyer; cost reduction and copy ability unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Thunderfoot Baloth": {
       "status": "override",
       "note": "with commander out: +2/+2 to others (own +2 not modeled)",
@@ -3516,6 +3581,11 @@
       "status": "parsed",
       "note": "landfall: a Treasure",
       "reviewed": "2026-10-01"
+    },
+    "Tomik, Izzet Sparkmage": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Toski, Bearer of Secrets": {
       "status": "ignored",
@@ -3557,6 +3627,11 @@
         "on": "upkeep",
         "draw": 1
       }
+    },
+    "Ty Lee, Chi Blocker": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Unexpected Windfall": {
       "status": "parsed",
@@ -3613,6 +3688,11 @@
         "cast_type": "Merfolk",
         "draw": 1
       }
+    },
+    "Variable Chaser // Arc of Fortune": {
+      "status": "parsed",
+      "note": "prowess body (keyword modeled); other text unmodeled",
+      "reviewed": "2026-12-29"
     },
     "Vaultborn Tyrant": {
       "status": "override",
