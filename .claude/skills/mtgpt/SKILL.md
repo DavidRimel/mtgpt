@@ -27,6 +27,12 @@ then use `python3.12` wherever this skill says `python3`. Do not continue on an 
 5. **Commander Spellbook: look up the commander only** (`card-combos "<commander>"`).
    Never submit a deck to any site.
 6. **Goldfish numbers compare versions; they do not predict real games.** Say so in every report.
+7. **Review every code change with ponytail.** After writing or changing engine code
+   (`mtgpt/`, `tests/`), and before committing it, run the `ponytail:ponytail-review` skill
+   on the change. Fix its must-fix findings, and report the rest to the user. If the
+   ponytail plugin is not installed, say so and ask the user to install it
+   (`claude plugin marketplace add DietrichGebert/ponytail`, then
+   `claude plugin install ponytail@ponytail`).
 
 ## Start of every session
 
@@ -53,7 +59,7 @@ then use `python3.12` wherever this skill says `python3`. Do not continue on an 
    propose fixes, and with the user's OK `project save` the fixed list.
 5. **Goal:** ask the win state and the commander's thing; write `decks/<slug>/goal.json`
    (`references/goldfish.md`). Add `"target_round"` only if the user wants other than the
-   bracket default (1–2 → 7, 3 → 5, 4 → 4, 5 → 3). Show it; confirm. Combat is walled
+   bracket default (WotC's setup turns: 1 → 9, 2 → 8, 3 → 7, 4 → 5, 5 → 3). Show it; confirm. Combat is walled
    from turn 4 by default (only evasion connects; menace through 6) — the user's own rule.
 6. **Roles:** the user tags cards by role in Moxfield. When the deck came from Moxfield,
    read its `authorTags` (same api2 v3 JSON as the list) and write the list with tags
@@ -89,9 +95,11 @@ pre-scan the candidates. Then `project stage <slug> tune`.
 ## Stage 3 — tune
 
 Follow `references/tuning-loop.md`: pass `--roles decks/<slug>/roles.json` to every
-`scorecard` and show the role table in reports. Baseline `scorecard` (record it with `project best ... --primary`; re-score and re-record whenever `goal.json` changes), then one swap at a time — save,
-judge against the best version, act on the verdict, log it — with a checkpoint after 10
-swaps or 3 non-keeps in a row. The user chooses continue, change direction, or stop.
+`scorecard` and show the role table in reports. Baseline `scorecard` (record it with `project best ... --primary`; re-score and re-record whenever `goal.json` changes).
+Then tune in **evolve cycles** (`tuning-loop.md`, Evolve cycles): write `pool.json`, run
+`evolve`, pilot 5 games of its best list, research fixes for what went wrong into the
+pool, and checkpoint with the user after every cycle (show the cards you tagged
+`goal_like`). The one-swap loop remains for swaps the user asks for by name.
 
 ## Finishing
 

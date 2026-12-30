@@ -23,7 +23,7 @@ def fake_score(**over):
 
 
 def test_target_round_defaults_by_bracket_and_goal_wins():
-    assert [sc.target_round({}, b) for b in (1, 2, 3, 4, 5)] == [7, 7, 5, 4, 3]
+    assert [sc.target_round({}, b) for b in (1, 2, 3, 4, 5)] == [9, 8, 7, 5, 3]
     assert sc.target_round({"target_round": 6}, 3) == 6
 
 
@@ -131,12 +131,12 @@ def test_floors_reject_a_fourth_game_changer_at_bracket_three():
     assert not result["ok"] and "Game Changers" in result["rejected"][0]
 
 
-def test_floors_two_card_combo_rejected_at_bracket_two_warned_at_three():
+def test_floors_two_card_combo_rejected_through_bracket_three_allowed_at_four():
     before = deck(BEAR, lands=37)
     after = deck(COMBO_PIECE, lands=37)
     assert not sc.floors(before, after, 2, COMBOS)["ok"]
-    result = sc.floors(before, after, 3, COMBOS)
-    assert result["ok"] and "two-card" in result["warnings"][0]
+    assert not sc.floors(before, after, 3, COMBOS)["ok"]
+    assert sc.floors(before, after, 4, COMBOS)["ok"]
 
 
 def test_floors_unchanged_or_improved_combo_count_is_not_new():
@@ -160,7 +160,7 @@ from mtgpt.goal import GoalError
 
 def test_run_scorecard_one_deck():
     out = sc.run_scorecard([deck(SOL_RING, BEAR, lands=37)], NEVER_GOAL, bracket=3, games=10)
-    assert out["target_round"] == 5 and out["games"] == 10
+    assert out["target_round"] == 7 and out["games"] == 10
     assert "primary" in out["score"] and "Sol Ring" in out["card_impact"]
     assert "measurable" in out["card_impact"]["Sol Ring"]
 
@@ -257,3 +257,12 @@ def test_floors_without_roles_ignore_custom_roles():
     before = deck(*[removal(i) for i in range(6)], lands=37)
     after = deck(*[removal(i) for i in range(5)], BEAR, lands=37)
     assert sc.floors(before, after, 3)["ok"]
+
+
+def test_score_deck_matches_run_scorecard():
+    d = deck(SOL_RING, BEAR, lands=37)
+    s, impact = sc.score_deck(d, NEVER_GOAL, games=10, seed=1, round_=7)
+    assert s == sc.run_scorecard([d], NEVER_GOAL, bracket=3, games=10)["score"]
+    assert impact is None
+    _, impact = sc.score_deck(d, NEVER_GOAL, games=10, seed=1, round_=7, impact=True)
+    assert "Sol Ring" in impact

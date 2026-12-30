@@ -4,7 +4,7 @@ Build and tune Commander decks on verified data: twenty-six independently
 callable operations (`card`, `search`, `find`, `cross-check`, `classify`, `import`, `read`, `validate`,
 `audit`, `bracket`, `report`, `compare`, `synergy`, `themes`, `combos`, `card-combos`,
 `suggest`, `goldfish`, `goldfish-compare`, `goldfish-new`, `goldfish-step`,
-`goldfish-scan`, `card-rule`, `scorecard`, `project`, `card-rule-merge`).
+`goldfish-scan`, `card-rule`, `scorecard`, `evolve`, `project`, `card-rule-merge`).
 See `python3 -m mtgpt.cli --help` for the full list.
 
 Every deck operation takes its list from `--file`, `--stdin`, or `--url` (an
@@ -145,7 +145,7 @@ Commander Spellbook data the plain `bracket`/`report` calls don't fetch.
 **Do not claim a deck is bracket-legal while that line is present.** Add
 `--combos` (report only; slower — roughly one Spellbook request per distinct
 card, about 7 seconds for a 100-card deck) when the combo rule actually
-matters, e.g. for brackets 1-3 where two-card infinites are excluded.
+matters, e.g. for brackets 1-3 where two-card infinites are an error.
 
 ### Explore a commander before building
 

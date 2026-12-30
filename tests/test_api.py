@@ -111,7 +111,8 @@ def test_audit_deck_returns_only_measurements():
 def test_bracket_check_returns_only_the_verdict():
     result = api.bracket_check(deck_text(), target=3, client=deck_client())
     assert result["target"] == 3
-    assert result["target_name"] == "Upgraded"
+    assert result["target_name"] == "Clash"
+    assert result["fast_mana"] == []
     assert "deferred_checks" in result
     assert "categories" not in result
 

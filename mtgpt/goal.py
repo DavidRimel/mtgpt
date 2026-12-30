@@ -25,7 +25,7 @@ TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
     "self_etb", "self_dies", "creature_sacrificed", "noncreature_cast",
-    "combat_damage", "combat_connect", "opponent_draw",
+    "combat_damage", "combat_connect", "opponent_draw", "second_spell_cast",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -53,16 +53,20 @@ _DEFAULTS: dict[str, tuple[object, object]] = {
 }
 _GOAL_FIELDS = ("archetype", "commander_turn", "engine", "thing", "win", "disruption",
                 "opponent_win", "target_round", "blockers", "walled_from_turn",
-                "menace_evasive_until_turn")
+                "menace_evasive_until_turn", "fitness")
+#: The parts of evolve's fitness a goal may re-weight (scorecard.FITNESS_WEIGHTS).
+FITNESS_KEYS = ("wins", "progress", "keeps", "on_curve", "covered", "answered_removal",
+                "recovery", "opponent_loss")
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
-_INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
+_INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage", "grow_on_cast",
+                     "team_pump_once", "tokens_once",
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
                     "min_power", "mill", "unblockable_power", "island_mana",
                     "copy_counters", "legend_anthem", "waterbend", "waterbend_draw",
-                    "wheel_treasure", "wheel_draw")
+                    "wheel_treasure", "wheel_draw", "dig_look", "dig_take", "team_pump_on_cast")
 #: A mana cost written in symbols: {3}, {W}, {C}, {X}, hybrid {W/U}, {2/W}, Phyrexian {B/P}.
 _MANA_COST = re.compile(r"(?:\{(?:\d+|[WUBRGCXS]|[WUBRG2]/[WUBRGP])\})+")
 _MANA_COLORS = frozenset("WUBRGC")
@@ -75,9 +79,12 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "copy_token", "copy_self", "copy_nonlegendary", "legend_rule_off",
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
                      "exile_self", "wheel", "self_combat", "attack_treasure_damage",
-                     "extra_combat_hit", "extra_combat_sac")
+                     "extra_combat_hit", "extra_combat_sac", "empty_draw_wins",
+                     "team_prowess", "unblockable_on_cast", "token_prowess", "storm",
+                     "double_strike_one")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
+                     "trigger_double",
                      "grants_islandwalk", "unblockable_one",
                      "grants_flying", "grants_menace", "grants_trample", "grants_deathtouch",
                      "grants_double_strike", "shields_attackers")
@@ -255,6 +262,18 @@ class EngineSpec:
     islands_everywhere: bool = False
     #: One creature of this type can't be blocked each turn (Merfolk Sovereign).
     unblockable_one: str = ""
+    #: Other creatures you control have prowess (Bria, Riptide Rogue).
+    team_prowess: bool = False
+    #: Each noncreature spell you cast makes one creature you control
+    #: unblockable this turn (Bria); the sim picks the biggest at combat.
+    unblockable_on_cast: bool = False
+    #: Each noncreature spell gives your creatures +N/+N until end of turn
+    #: (Soulblade Djinn).
+    team_pump_on_cast: int = 0
+    #: A permanent +N/+N counter on this creature per noncreature spell (Sprite Dragon).
+    grow_on_cast: int = 0
+    #: The tokens this trigger makes have prowess (Cori-Steel Cutter's Monks).
+    token_prowess: bool = False
     #: Combat keywords this permanent grants, naming who gets them: "creature"
     #: (all your creatures), "artifact" (artifact creatures, animated Treasures
     #: included) or a creature type ("Assassin"). Skorpekh Lord: menace for
@@ -283,6 +302,26 @@ class EngineSpec:
     #: Cast again from the graveyard for this cost, then exiled (Multiversal
     #: Recruitment: "{5}{U}{U}").
     flashback: str | None = None
+    #: An alternate, bigger mode cast as a finisher: pay this to bounce every
+    #: blocker this turn (Cyclonic Rift). The card keeps its parsed effect.
+    overload: str | None = None
+    #: A spell's one-shot pump: +N power to each creature you control this turn
+    #: (Haze of Rage), once per copy when `storm`.
+    team_pump_once: int = 0
+    storm: bool = False
+    #: Your biggest attacker gains double strike this turn (Temur Battle Rage).
+    double_strike_one: bool = False
+    #: A spell makes N tokens on resolution (Otterball Antics); token_* fields apply.
+    tokens_once: int = 0
+    #: Transmute: pay this and discard the card from hand, sorcery speed, to
+    #: search for a card with the same mana value (Muddle the Mixture: "{1}{U}{U}").
+    transmute: str | None = None
+    #: Look at the top `dig_look`, take up to `dig_take` of the card types in
+    #: `dig_type` ("artifact|enchantment"; empty: any), the rest to the bottom
+    #: (Arcanist's Owl: 4, 1, "artifact|enchantment").
+    dig_look: int = 0
+    dig_take: int = 0
+    dig_type: str = ""
     #: Every nonblue creature returns to hand: the opponents' blockers are gone
     #: this turn, except the blue opponent's (Inundate).
     clear_blockers: bool = False
@@ -327,6 +366,13 @@ class EngineSpec:
     #: After it first resolves, the spell is exiled and you cast a free copy of
     #: it at the start of each of your turns (Echocasting Symposium).
     paradigm: bool = False
+    #: While this is out, drawing from an empty library wins instead of losing
+    #: (Laboratory Maniac, Jace, Wielder of Mysteries).
+    empty_draw_wins: bool = False
+    #: A triggered ability of another creature you control of this type, or of
+    #: your commander when "commander", triggers an additional time (Roaming
+    #: Throne naming Merfolk; Wizard's Staff carried by the commander).
+    trigger_double: str = ""
 
     def has_tag(self, tag: str) -> bool:
         if tag == "drain":
@@ -403,6 +449,15 @@ def load_goal(data, *, deck_names: Iterable[str], commander_mv: float = 0.0) -> 
     unknown = sorted(set(data) - set(_GOAL_FIELDS))
     if unknown:
         raise GoalError("(root)", f"unknown field(s): {', '.join(unknown)}", unknown)
+    weights = data.get("fitness")
+    if weights is not None:
+        if not isinstance(weights, dict) or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) for v in weights.values()):
+            raise GoalError("fitness", "must map fitness parts to numbers", [weights])
+        bad = sorted(set(weights) - set(FITNESS_KEYS))
+        if bad:
+            raise GoalError("fitness", f"unknown part(s): {', '.join(bad)}; "
+                            f"known: {', '.join(FITNESS_KEYS)}", bad)
 
     archetype = data.get("archetype")
     if archetype not in ARCHETYPES:
@@ -453,6 +508,14 @@ def load_goal(data, *, deck_names: Iterable[str], commander_mv: float = 0.0) -> 
 
 def _turn_number(value) -> bool:
     return _whole(value) and value >= 1
+
+
+def life_threshold(cond: Condition) -> float | None:
+    """The smallest `opponent_life_lost` a win condition asks for, or None
+    when no branch of it is won by life loss (draw-out, commander damage)."""
+    found = [cond.n] if cond.kind == "opponent_life_lost" else []
+    found += [t for child in cond.children if (t := life_threshold(child)) is not None]
+    return min(found) if found else None
 
 
 def condition_names(cond: Condition) -> tuple[str, ...]:
@@ -612,6 +675,14 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         if flashback is not None and not (isinstance(flashback, str) and _MANA_COST.fullmatch(flashback)):
             raise GoalError(f"{where}.flashback", "must be a mana cost in symbols, e.g. \"{5}{U}{U}\"",
                             [flashback])
+        overload = spec.get("overload")
+        if overload is not None and not (isinstance(overload, str) and _MANA_COST.fullmatch(overload)):
+            raise GoalError(f"{where}.overload", "must be a mana cost in symbols, e.g. \"{6}{U}\"",
+                            [overload])
+        transmute = spec.get("transmute")
+        if transmute is not None and not (isinstance(transmute, str) and _MANA_COST.fullmatch(transmute)):
+            raise GoalError(f"{where}.transmute", "must be a mana cost in symbols, e.g. \"{1}{U}{U}\"",
+                            [transmute])
         mass_reanimate = spec.get("mass_reanimate")
         if mass_reanimate is not None and mass_reanimate not in MASS_REANIMATE:
             raise GoalError(f"{where}.mass_reanimate",
@@ -619,6 +690,9 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         land_types = spec.get("land_types", "")
         if not isinstance(land_types, str):
             raise GoalError(f"{where}.land_types", "must be land types, e.g. \"forest\"", [land_types])
+        dig_type = spec.get("dig_type", "")
+        if not isinstance(dig_type, str):
+            raise GoalError(f"{where}.dig_type", "must be card types, e.g. \"artifact|enchantment\"", [dig_type])
         types = {}
         for key in _TYPE_SPEC_FIELDS:
             value = spec.get(key, "")
@@ -631,7 +705,7 @@ def _engine(raw, canon) -> tuple[tuple[str, EngineSpec], ...]:
         out.append((card, EngineSpec(
             on=on, priority=priority, alt_cost=alt_cost, mana_colors=mana_colors,
             extra_combat=extra_combat, also_on=also_on, mass_reanimate=mass_reanimate,
-            flashback=flashback,
+            flashback=flashback, transmute=transmute, overload=overload, dig_type=dig_type.lower(),
             land_types=land_types.lower(),
             token_power=_number(spec.get("token_power", 1), f"{where}.token_power"),
             **ints, **bools, **types,

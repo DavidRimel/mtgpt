@@ -21,7 +21,8 @@ from .models import ResolvedDeck, Severity
 from .validate import validate
 
 #: Wins by this round are the primary metric when the goal names none.
-DEFAULT_TARGET_ROUND = {1: 7, 2: 7, 3: 5, 4: 4, 5: 3}
+#: WotC's setup turns per bracket (December 2026); Unlimited states none, so 3.
+DEFAULT_TARGET_ROUND = {1: 9, 2: 8, 3: 7, 4: 5, 5: 3}
 
 #: Target levels that name a weakness: metric -> (direction, level).
 LEVELS = {
@@ -76,10 +77,36 @@ def land_base(setup: Setup, audit_report: AuditReport) -> dict:
     }
 
 
-def score(report: dict, land: dict, round_: int) -> dict:
+#: Evolve's fitness: each part is a 0-1 rate (user, 2026-12-29). A part with no
+#: value (no life threshold, no disruption events) gives its weight to wins.
+FITNESS_WEIGHTS = {"wins": 0.30, "progress": 0.25, "keeps": 0.10, "on_curve": 0.10,
+                   "covered": 0.10, "answered_removal": 0.10, "recovery": 0.05,
+                   "opponent_loss": -0.10}
+
+
+def _fitness_parts(sc: dict) -> dict:
+    keeps = None if sc.get("mulligan") is None else 1.0 - sc["mulligan"]
+    return {"wins": sc.get("primary"), "progress": sc.get("progress"), "keeps": keeps,
+            "on_curve": sc.get("on_curve"), "covered": sc.get("covered"),
+            "answered_removal": sc.get("protection_stopped"),
+            "recovery": sc.get("win_after_event"), "opponent_loss": sc.get("opponent_loss")}
+
+
+def fitness(sc: dict, weights: dict | None = None) -> float:
+    """The weighted sum of a score's fitness parts."""
+    w = FITNESS_WEIGHTS | (weights or {})
+    parts = _fitness_parts(sc)
+    to_wins = sum(w[k] for k, v in parts.items() if v is None and k != "wins")
+    total = sum(w[k] * v for k, v in parts.items() if v is not None)
+    if parts["wins"] is not None:
+        total += to_wins * parts["wins"]
+    return round(total, 6)
+
+
+def score(report: dict, land: dict, round_: int, weights: dict | None = None) -> dict:
     """The tuning targets, read from one goldfish report and its land base."""
     by_round = report["win"]["win_by_round"]
-    return {
+    out = {
         "target_round": round_,
         "primary": by_round[round_ - 1] if len(by_round) >= round_ else None,
         "win_rate": report["win"]["win_rate"],
@@ -95,6 +122,10 @@ def score(report: dict, land: dict, round_: int) -> dict:
         "untapped_share": land["untapped_share"],
         "short_colors": land["short_colors"],
     }
+    progress = report["win"].get("progress_by_round")
+    out["progress"] = progress[round_ - 1] if progress and len(progress) >= round_ else None
+    out["fitness"] = fitness(out, weights)
+    return out
 
 
 def weaknesses(sc: dict) -> list[dict]:
@@ -172,7 +203,7 @@ def floors(before: ResolvedDeck, after: ResolvedDeck, bracket: int, combos=(),
     A category (lands, ramp, draw, removal, wipes, protection) may not drop
     below its audit band's minimum — unless it was already there and the swap
     does not lower it further. A bracket error `before` did not have rejects;
-    a new bracket warning (a two-card combo at bracket 3) is passed through.
+    a new bracket warning (a second extra-turn card) is passed through.
     `combos` are the commander's Spellbook combos cached at research time.
     With the deck's `roles`, a custom role may not drop below its minimum
     either, and an untagged added card is a warning.
@@ -233,11 +264,23 @@ def _magnitude(code: str, report, assembled: tuple[dict, ...]) -> int:
         return len(report.mass_land_denial)
     if code == "extra_turns":
         return len(report.extra_turns)
-    if code == "tutor_density":
-        return report.tutor_count
+    if code == "fast_mana":
+        return len(report.fast_mana)
     if code == "two_card_combo":
         return sum(1 for c in assembled if c.get("card_count") == 2)
     return 0
+
+
+def score_deck(deck: ResolvedDeck, goal: dict, *, games: int, seed: int, round_: int,
+               turns: int = DEFAULT_TURN_CAP, disruption: bool = True,
+               impact: bool = False) -> tuple[dict, dict | None]:
+    """One deck's scorecard numbers over `games` games, and its per-card impact
+    when `impact` is set."""
+    report = simulate(deck, goal, games=games, turn_cap=turns, seed=seed,
+                      disruption=disruption, impact_round=round_ if impact else None)
+    setup = prepare(deck, goal)
+    s = score(report, land_base(setup, audit(deck)), round_, goal.get("fitness"))
+    return s, (mark_measurable(report["card_impact"], setup) if impact else None)
 
 
 def run_scorecard(decks: list[ResolvedDeck], goal: dict, *, bracket: int, combos=(),
@@ -252,11 +295,8 @@ def run_scorecard(decks: list[ResolvedDeck], goal: dict, *, bracket: int, combos
                         [round_])
 
     def run(deck: ResolvedDeck, n: int):
-        report = simulate(deck, goal, games=n, turn_cap=turns, seed=seed,
-                          disruption=disruption, impact_round=round_)
-        setup = prepare(deck, goal)
-        return (score(report, land_base(setup, audit(deck)), round_),
-                mark_measurable(report["card_impact"], setup))
+        return score_deck(deck, goal, games=n, seed=seed, round_=round_, turns=turns,
+                          disruption=disruption, impact=True)
 
     if len(decks) == 1:
         s, impact = run(decks[0], games)

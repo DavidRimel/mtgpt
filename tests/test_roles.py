@@ -186,3 +186,18 @@ def test_an_imported_tag_named_like_a_standard_role_counts_only_hand_tags():
     assert by_name(report)["ramp"].count == 1
     box = next(r for r in report["per_card"] if r["card"] == "Treasure Box")
     assert box["roles"] == ["ramp"]
+
+
+def test_a_custom_role_may_not_rise_above_its_maximum():
+    from mtgpt.roles import load_roles, role_floors
+    from simdeck import card, deck
+    a, b, c = (card(n, "Instant", "", mana_cost="{U}") for n in ("A", "B", "C"))
+    roles = load_roles({"roles": {"answers": {"target": [0, 1]}},
+                        "cards": {"A": ["answers"], "B": ["answers"], "C": ["answers"]}})
+    one = deck(a, lands=37)
+    two = deck(a, b, lands=36)
+    rejected, _ = role_floors(one, two, roles)
+    assert rejected and "above the maximum" in rejected[0]
+    three = deck(a, b, c, lands=35)
+    assert role_floors(two, three, roles)[0]        # already above: rising further is rejected
+    assert not role_floors(three, two, roles)[0]    # coming back down is fine

@@ -1,7 +1,12 @@
 """Check a deck against the WotC Commander bracket it is aiming at.
 
-Layer 1 decides the four constraints that card data alone can settle: Game
-Changer count, mass land denial, extra-turn density, and tutor density.
+Rules follow the Commander Brackets Beta update of December 14, 2026
+(Exhibition, Battlecruiser, Clash, High-Power, Unlimited).
+
+Layer 1 decides the constraints that card data alone can settle: Game Changer
+count, Permanent Fast Mana Game Changers, mass land denial, and extra-turn
+density. Tutors are counted and reported but never flagged: the December 2026
+brackets carry no tutor guidance.
 
 Two-card infinite combo detection needs Commander Spellbook data, supplied via
 the optional `combos` argument to `check`. When it is not supplied, the report
@@ -22,11 +27,14 @@ from .models import Card, Function, ResolvedDeck, Severity, Violation
 
 F = Function
 
-#: Extra-turn spells tolerated below bracket 4 before the density is flagged.
-EXTRA_TURN_WARN_AT = 3
-
-#: Tutors tolerated at brackets 1-2, where the guidance asks for sparse tutoring.
-TUTOR_WARN_AT = 4
+#: The Game Changers in WotC's "Permanent Fast Mana" category (December 14,
+#: 2026). Scryfall does not expose the categories, so the list lives here and
+#: must be revised with each bracket update. Sol Ring is explicitly not on it.
+PERMANENT_FAST_MANA = frozenset({
+    "Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns",
+    "Grim Monolith", "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop",
+    "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum",
+})
 
 
 @dataclass(frozen=True)
@@ -36,24 +44,24 @@ class BracketRule:
     number: int
     name: str
     game_changers_max: int | None
+    #: How many of those Game Changers may be Permanent Fast Mana.
+    fast_mana_max: int | None
     allow_mass_land_denial: bool
-    watch_extra_turns: bool
-    tutor_guidance: str
-    #: How this bracket treats two-card infinite combos:
-    #:   "banned"  — excluded outright (brackets 1-2)
-    #:   "late_only" — permitted only as a late-game finish (bracket 3). mtgpt
-    #:                 cannot judge combo speed, so this warns rather than errors
-    #:                 and leaves the call to the pilot.
-    #:   "allowed" — unrestricted (brackets 4-5)
+    #: Extra-turn cards tolerated before a warning ("no intent to take multiple
+    #: extra turns": WotC's heuristic is one extra-turn card per deck).
+    max_extra_turns: int | None
+    #: "banned" (brackets 1-3) or "allowed" (brackets 4-5).
     two_card_combos: str
+    #: WotC's "around N turns of setup before losing"; None when unstated.
+    setup_turns: int | None
 
 
 RULES: dict[int, BracketRule] = {
-    1: BracketRule(1, "Exhibition", 0, False, True, "minimal", "banned"),
-    2: BracketRule(2, "Core", 0, False, True, "sparse", "banned"),
-    3: BracketRule(3, "Upgraded", 3, False, True, "unrestricted", "late_only"),
-    4: BracketRule(4, "Optimized", None, True, False, "unrestricted", "allowed"),
-    5: BracketRule(5, "cEDH", None, True, False, "unrestricted", "allowed"),
+    1: BracketRule(1, "Exhibition", 0, 0, False, 1, "banned", 9),
+    2: BracketRule(2, "Battlecruiser", 0, 0, False, 1, "banned", 8),
+    3: BracketRule(3, "Clash", 3, 0, False, 1, "banned", 7),
+    4: BracketRule(4, "High-Power", 6, 3, False, None, "allowed", 5),
+    5: BracketRule(5, "Unlimited", None, None, True, None, "allowed", None),
 }
 
 #: Checks Layer 1 cannot perform without combo data.
@@ -61,8 +69,8 @@ COMBO_DEFERRED = (
     "Two-card infinite combo detection requires Commander Spellbook (not supplied)."
 )
 EXTRA_TURN_APPROXIMATION = (
-    "Chained extra turns are approximated by counting extra-turn spells, not by "
-    "detecting repeatability."
+    "Intent to take multiple extra turns is approximated by counting extra-turn "
+    "cards, not by detecting repeatability."
 )
 #: Named when `ResolvedDeck.game_changers_available` is False. Without this the
 #: degraded result is a false clean bill of health: a Game Changers outage makes
@@ -82,6 +90,7 @@ class BracketReport:
     target_name: str
     findings: tuple[Violation, ...]
     game_changers: tuple[str, ...]
+    fast_mana: tuple[str, ...]
     tutor_count: int
     mass_land_denial: tuple[str, ...]
     extra_turns: tuple[str, ...]
@@ -121,6 +130,7 @@ def check(
             )
 
     game_changers = tuple(card.name for _, card in scanned if card.is_game_changer)
+    fast_mana = tuple(name for name in game_changers if name in PERMANENT_FAST_MANA)
 
     mld = tuple(
         card.name
@@ -151,6 +161,19 @@ def check(
             )
         )
 
+    if rule.fast_mana_max is not None and len(fast_mana) > rule.fast_mana_max:
+        allowed = "none" if rule.fast_mana_max == 0 else f"at most {rule.fast_mana_max}"
+        findings.append(
+            Violation(
+                severity=Severity.ERROR,
+                code="fast_mana",
+                message=(
+                    f"{len(fast_mana)} Permanent Fast Mana Game Changer(s), but bracket "
+                    f"{rule.number} ({rule.name}) allows {allowed}: {', '.join(fast_mana)}."
+                ),
+            )
+        )
+
     if mld and not rule.allow_mass_land_denial:
         findings.append(
             Violation(
@@ -163,28 +186,15 @@ def check(
             )
         )
 
-    if rule.watch_extra_turns and len(extra_turns) >= EXTRA_TURN_WARN_AT:
+    if rule.max_extra_turns is not None and len(extra_turns) > rule.max_extra_turns:
         findings.append(
             Violation(
                 severity=Severity.WARNING,
                 code="extra_turns",
                 message=(
-                    f"{len(extra_turns)} extra-turn spells. Bracket {rule.number} "
-                    f"({rule.name}) asks that extra turns not be chained: "
-                    f"{', '.join(extra_turns)}."
-                ),
-            )
-        )
-
-    if rule.tutor_guidance in {"minimal", "sparse"} and tutor_count >= TUTOR_WARN_AT:
-        findings.append(
-            Violation(
-                severity=Severity.WARNING,
-                code="tutor_density",
-                message=(
-                    f"{tutor_count} tutors, while bracket {rule.number} ({rule.name}) "
-                    f"expects {rule.tutor_guidance} tutoring. Land fetches are not "
-                    "counted here."
+                    f"{len(extra_turns)} extra-turn cards. Bracket {rule.number} "
+                    f"({rule.name}) expects no intent to take more than one extra "
+                    f"turn (about one extra-turn card per deck): {', '.join(extra_turns)}."
                 ),
             )
         )
@@ -199,20 +209,9 @@ def check(
                     code="two_card_combo",
                     message=(
                         f"{len(two_card)} two-card infinite combo(s) detected, which "
-                        f"bracket {rule.number} ({rule.name}) excludes: {names}."
-                    ),
-                )
-            )
-        elif rule.two_card_combos == "late_only":
-            findings.append(
-                Violation(
-                    severity=Severity.WARNING,
-                    code="two_card_combo",
-                    message=(
-                        f"{len(two_card)} two-card infinite combo(s) detected: {names}. "
-                        f"Bracket {rule.number} ({rule.name}) permits these only as a "
-                        "late-game finish, not an early-game line. mtgpt cannot judge "
-                        "combo speed, so decide whether yours assembles early."
+                        f"bracket {rule.number} ({rule.name}) excludes: {names}. "
+                        "The rule covers what the deck is built to do; cut one piece "
+                        "of each, or don't win with it."
                     ),
                 )
             )
@@ -229,6 +228,7 @@ def check(
         target_name=rule.name,
         findings=tuple(sorted(findings)),
         game_changers=game_changers,
+        fast_mana=fast_mana,
         tutor_count=tutor_count,
         mass_land_denial=mld,
         extra_turns=extra_turns,

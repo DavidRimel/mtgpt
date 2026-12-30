@@ -33,7 +33,7 @@ short colors, `weaknesses` (worst first), and `card_impact` per card.
 
 Close calls (primary moved < 3 points) are re-run at 3000 games automatically;
 `games` in the output says which count the verdict used. Bracket warnings (a
-two-card combo at bracket 3) come back under `floors.warnings`: mention them.
+second extra-turn card at brackets 1–3) come back under `floors.warnings`: mention them.
 
 ## Choosing the cut
 
@@ -82,6 +82,58 @@ log the rejection and number the next try as the next version.
 9. **Checkpoint** after 10 swaps tried or 3 non-keeps in a row: show the best
    version's scorecard against the round's starting one, the kept swaps and why,
    the piloted games' takeaways, sim gaps hit; ask continue, change direction, or stop.
+
+## Evolve cycles
+
+The default way to tune. One cycle:
+
+1. **Pool.** Keep `decks/<slug>/pool.json` in step with `research.md`:
+
+       {"candidates": [{"name": "Tempered Steel", "roles": ["anthem"],
+                        "goal_like": "Anointed Procession", "note": "why"}],
+        "locked": ["Kindred Discovery"]}
+
+   Names are Scryfall-exact. `roles` tag the card for `roles.json` floors. `goal_like` names a
+   card **already in `goal.json`** that the candidate plays like; evolve adds the candidate
+   wherever that card appears, so the sim casts and tutors it as an engine (without it the
+   card plays as filler). Tag `goal_like` yourself and show the user every tag at the
+   checkpoint (user's rule). `locked` cards are never cut. Every pool card must pass
+   `goldfish-scan` (no `needs_review`): scan `pool` cards with the deck before the run.
+2. **Fitness.** Evolve ranks and keeps by `fitness`, a weighted sum of 0–1 metrics
+   (user, 2026-12-29): wins by the target round .30, progress (life lost by then ÷ the
+   win's life threshold, capped at 1) .25, keeps (1 − mulligan) .10, on curve .10,
+   covered .10, removal answered (`stopped_by_protection_rate`) .10, recovery
+   (`win_rate_after_event`) .05, lost to opponents −.10. A part with no value gives its
+   weight to wins. A goal may re-weight parts: `"fitness": {"wins": 0.4}`. A new short
+   color is never kept. The manual `scorecard` verdict still judges win % + guards and
+   only displays `fitness`.
+3. **Run.** `python3 -m mtgpt.cli evolve --project <slug>` (defaults: population 32,
+   20 generations, stop after 5 without a 1.5-point gain, all cores but two). Each
+   generation screens new versions at 500 games, races the top third to 2000, keeps the
+   best 4, and breeds the rest by swaps and crossover; the top 3 are then judged against
+   the start at 3000 games on fresh seeds. Only a `keep` is saved, as the next version
+   (log note `evolve <run-id>: +in −out`); make it best with `project best` after the pilot.
+   `--role-drift 0.2` keeps each tagged role's count within the larger of 20% or
+   `--role-drift-min` (default 4) cards of the start's (user, 2026-12-30); role targets still
+   apply on top (a role outside its range may only move toward it).
+   `--land-range N` lets swaps trade a land for a spell (or back) while the land count stays
+   within N of the start's (default 0: fixed). `--stall` sets how many generations without
+   a 1.5-point gain end the run (default 5; raise it when gains come in small steps).
+   Results: `decks/<slug>/evolve/<run-id>/run.json`. The next run seeds from its finalists.
+   Each run picks its own seed (101, 201, … by run count; the fresh confirmation seed is
+   that + 1000), so cycles never re-judge on the same games. A manual `scorecard` re-check
+   of a winner must use a `--seed` no run has used (not the default 1). Confirmation runs
+   twice per deck and must agree; a disagreement or repeated worker death stops the run
+   with nothing saved (rerun with `--workers 1`).
+4. **Pilot 5 games** of the run's best list (the saved winner, else the top finalist) with
+   `goldfish-new` / `goldfish-step`. Note how it plays and where it fails (`project log`).
+5. **Grow the pool.** Research cards that fix those failures (`references/research.md`),
+   scan them, record card rules, and add them to `pool.json` and `research.md`.
+6. **Checkpoint.** Report the generation curve, each finalist's swaps and its
+   `breakdown` table (every metric, start vs finalist, on fresh seeds), the pilot notes,
+   and the `goal_like` tags added. Decide the next step from the individual metrics. The user chooses continue, change direction, or stop.
+
+This replaces "pilot every 10 versions": every cycle pilots.
 
 ## Finishing
 

@@ -38,3 +38,20 @@ def test_prefers_pool_and_saves_treasure():
     units = [Unit(frozenset("WUBRG"), "treasure", -1), Unit(G, "pool", 0), land("G", 0)]
     assert plan_payment(units, 1, ()) == [1]
     assert sorted(plan_payment(units, 2, ())) == [1, 2]
+
+
+def test_generic_is_paid_with_colorless_before_colored_sources():
+    """{2}{R}{R} from two R/U lands, a red land, a blue land and two colorless rocks:
+    the rocks pay the {2}, so a blue source stays for a held {1}{U} answer."""
+    R = frozenset("R")
+    units = [land("RU", 0), Unit(C, "rock", 1), Unit(C, "rock", 2), land("RU", 3),
+             land("RU", 4), land("R", 5)]
+    paid = plan_payment(units, 2, (R, R))
+    left = [units[i] for i in range(len(units)) if i not in paid]
+    assert {1, 2} <= set(paid)
+    assert any("U" in u.colors for u in left)
+
+
+def test_generic_still_spends_treasure_last():
+    units = [Unit(frozenset("WUBRG"), "treasure", -1), land("G", 0), Unit(C, "rock", 1)]
+    assert sorted(plan_payment(units, 2, ())) == [1, 2]

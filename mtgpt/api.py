@@ -13,11 +13,12 @@ adapter — stays a thin dispatch layer.
 from __future__ import annotations
 
 from .audit import AuditReport, audit
-from .brackets import BracketReport, check
+from .brackets import PERMANENT_FAST_MANA, BracketReport, check
 from .classify import classify, classify_deck
 from .deckparse import parse
 from .errors import DeckStructureError, SourceUnavailable, UnresolvedCards
 from .goal import GoalError
+from .pool import PoolError
 from .roles import RolesError, count_roles, load_roles
 from .goldfish.engine import (
     DEFAULT_TURN_CAP, GameState, IllegalAction, apply, available_mana, from_dict,
@@ -113,6 +114,7 @@ def _bracket_dict(report: BracketReport) -> dict:
         "target_name": report.target_name,
         "compliant": report.compliant,
         "game_changers": list(report.game_changers),
+        "fast_mana": list(report.fast_mana),
         "tutor_count": report.tutor_count,
         "mass_land_denial": list(report.mass_land_denial),
         "extra_turns": list(report.extra_turns),
@@ -137,7 +139,7 @@ def error_payload(exc: Exception) -> dict:
         payload["names"] = list(exc.names)
     if isinstance(exc, SourceUnavailable):
         payload["source"] = exc.source
-    if isinstance(exc, RolesError):
+    if isinstance(exc, (RolesError, PoolError)):
         payload["field"] = exc.field
     if isinstance(exc, GoalError):
         payload["field"] = exc.field
@@ -912,6 +914,11 @@ def suggest_additions(
         1 for c in deck.commanders if c.is_game_changer
     )
     gc_budget = None if gc_allowance is None else gc_allowance - gc_in_deck
+    fast_in_deck = sum(
+        1 for c in [c for _, c in deck.cards] + list(deck.commanders)
+        if c.is_game_changer and c.name in PERMANENT_FAST_MANA
+    )
+    fast_budget = None if rule.fast_mana_max is None else rule.fast_mana_max - fast_in_deck
 
     suggestions = []
     for candidate in pool:
@@ -924,6 +931,9 @@ def suggest_additions(
         if candidate["is_game_changer"]:
             if gc_budget is not None and gc_budget <= 0:
                 continue
+            if candidate["name"] in PERMANENT_FAST_MANA:
+                if fast_budget is not None and fast_budget <= 0:
+                    continue
         fills = sorted(set(candidate["functions"]) & wanted)
         if not fills:
             continue
@@ -939,6 +949,9 @@ def suggest_additions(
         suggestions.append(entry)
         if candidate["is_game_changer"] and gc_budget is not None:
             gc_budget -= 1
+        if (candidate["is_game_changer"] and candidate["name"] in PERMANENT_FAST_MANA
+                and fast_budget is not None):
+            fast_budget -= 1
 
     suggestions.sort(
         key=lambda s: (len(s["fills"]), s.get("synergy") or 0.0), reverse=True
@@ -1298,3 +1311,102 @@ def project_export(root, slug: str, version: str | None = None) -> dict:
     version, text = _project_version(root, slug, version)
     data = _roles_data(root, slug, required=False) or {"roles": {}}
     return {"slug": slug, "version": version, "text": export_list(text, load_roles(data))}
+
+
+def evolve(root, slug: str, *, from_version: str | None = None, settings,
+           client: ScryfallClient | None = None, progress=None) -> dict:
+    """Run the genetic tuner over a project folder: start from its best (or
+    `from_version`), search its pool.json, write evolve/<run-id>/run.json, and
+    save a confirmed winner as the next version (never as best)."""
+    import json
+    from dataclasses import asdict
+    from datetime import datetime
+    from pathlib import Path
+
+    from . import card_rules, projects
+    from . import evolve as ev
+    from .pool import load_pool, merge_goal, merge_roles
+
+    folder = Path(root) / slug
+    project = projects.load(Path(root), slug)
+    version = from_version or project["best"]
+
+    def read(name):
+        path = folder / name
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    pool_raw = read("pool.json")
+    if pool_raw is None:
+        raise PoolError("file", f"{folder / 'pool.json'} is missing: write it from research.md")
+    goal, roles = read("goal.json"), read("roles.json")
+    if goal is None:
+        raise PoolError("file", f"{folder / 'goal.json'} is missing: write the goal first")
+    combos_raw = read("combos.json") or {}
+    body = combos_raw.get("data", combos_raw) if isinstance(combos_raw, dict) else {}
+    combos = tuple(body.get("combos", ())) if isinstance(body, dict) else ()
+
+    scry = _client(client)
+    start = _resolved((folder / f"{version}.txt").read_text(encoding="utf-8"), scry)
+    in_deck = {c.name for _, c in start.cards}
+    pool = load_pool(pool_raw, in_deck)
+    cards = {c.name: c for _, c in start.cards}
+    new = [n for n in pool.candidates if n not in in_deck]
+    extra = ()
+    if new:
+        try:
+            extra = _resolved("Deck\n" + "".join(f"1 {n}\n" for n in new), scry).cards
+        except UnresolvedCards as exc:
+            raise PoolError("candidates", "pool.json names cards Scryfall does not know: "
+                            + ", ".join(exc.names)) from exc
+        renamed = sorted(set(new) - {c.name for _, c in extra})
+        if renamed:
+            raise PoolError("candidates", f"use Scryfall's exact names: {', '.join(renamed)}")
+        cards.update({c.name: c for _, c in extra})
+    goal = merge_goal(goal, pool)
+    roles = merge_roles(roles, pool)
+    scanned = card_rules.scan(ResolvedDeck(commanders=start.commanders,
+                                           cards=tuple(start.cards) + tuple(extra)), goal)
+    if scanned["needs_review"]:
+        raise PoolError("pool", "scan first; needs review: " + ", ".join(scanned["needs_review"]))
+
+    runs = sorted((folder / "evolve").glob("*/run.json"))
+    seeds = ()
+    if runs:
+        last = json.loads(runs[-1].read_text(encoding="utf-8"))
+        def shape(genome):  # (deck size, land count): old finalists must match the start's
+            return (sum(q for _, q in genome),
+                    sum(q for n, q in genome if cards[n].is_land))
+        size0, lands0 = shape(ev.genome_of(start))
+
+        def fits(g):  # old finalists must match the start's size, lands within range
+            size, lands = shape(g)
+            return size == size0 and abs(lands - lands0) <= settings.land_range
+        seeds = tuple(g for g in (tuple(map(tuple, f["genome"])) for f in last.get("finalists", ()))
+                      if all(n in cards for n, _ in g) and fits(g))
+    gene_pool = tuple(dict.fromkeys([*new, *sorted(in_deck)]))
+    if settings.seed is None:  # a seed no earlier run used, and not scorecard's default 1
+        from dataclasses import replace as _replace
+        used = sum(1 for d in (folder / "evolve").glob("*") if d.is_dir())
+        settings = _replace(settings, seed=100 * (used + 1) + 1)
+    result = ev.search(start, cards, goal, bracket=project["bracket"], gene_pool=gene_pool,
+                       locked=pool.locked, roles=roles, combos=combos, settings=settings,
+                       seeds=seeds, progress=progress)
+
+    run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir = folder / "evolve" / run_id
+    n = 2
+    while run_dir.exists():
+        run_dir, n = folder / "evolve" / f"{run_id}-{n}", n + 1
+    run_id = run_dir.name
+    run_dir.mkdir(parents=True)
+    record = {"from": version, "settings": asdict(settings), **result}
+    run_dir.joinpath("run.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
+
+    saved = None
+    if result["winner"] is not None:
+        win = result["finalists"][result["winner"]]
+        note = f"evolve {run_id}: " + " ".join(
+            [*(f"+{c}" for c in win["swaps"]["in"]), *(f"−{c}" for c in win["swaps"]["out"])])
+        saved = projects.save(Path(root), slug, ev.genome_text(start.commanders, win["genome"]),
+                              note=note)["version"]
+    return {**result, "from": version, "run_id": run_id, "run_dir": str(run_dir), "saved": saved}

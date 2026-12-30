@@ -17,9 +17,9 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, _alt_costs, answer_reserve, army_gets_through, apply, available_mana, devotion_to_blue, find_card,
-                     legal_actions, production, removal_engines, win_label)
-from .mana import parse_cost
+from .engine import (GameState, Permanent, _alt_costs, _units, adds_modes_only, alt_cost_payable, answer_reserve, evaluate, army_gets_through, apply, available_mana, can_attack, devotion_to_blue, find_card,
+                     legal_actions, production, removal_engines, spell_builds_board, win_label)
+from .mana import parse_cost, plan_payment
 
 RAMP, COMMANDER, ENGINE, VALUE, OTHER = range(5)
 #: Ranks below every tier: a `hold` card cast because it wins this turn.
@@ -30,6 +30,9 @@ HOLD_MARGIN = 10
 #: From its curve turn on, the commander outranks ramp: ramp exists to cast the
 #: commander sooner, so spending the curve turn on ramp instead defeats it.
 _COMMANDER_ON_CURVE = -0.5
+#: The permanent that completes the thing outranks everything but a win, and
+#: is cast even into the mana kept up for a held answer: the engine is the plan.
+_COMPLETES_THING = -0.75
 
 
 def choose(state: GameState) -> dict:
@@ -53,6 +56,18 @@ def choose(state: GameState) -> dict:
                     1 for pip in parse_cost(card.mana_cost)[1] if "U" in pip)) >= len(state.library):
                 return action
 
+    # Transmute for a missing draw-out win card (Lab Maniac, Thassa's Oracle).
+    # Not while the commander can be cast instead.
+    commander_castable = any("cast" in a and state.cards[_castable_index(state, a["cast"])].is_commander
+                             for a in legal)
+    if not state.looking_ahead and not commander_castable:
+        missing = _draw_out_missing(state)
+        for action in legal:
+            if "transmute" in action:
+                mv = state.cards[find_card(state, action["transmute"], state.hand)].mana_value
+                if any(state.cards[find_card(state, n, state.library)].mana_value == mv for n in missing):
+                    return action
+
     # Win now if a card the win condition names would do it: no ramp first.
     if not state.looking_ahead:
         win_names = set(condition_names(state.goal.win))
@@ -62,6 +77,12 @@ def choose(state: GameState) -> dict:
 
     if not state.looking_ahead and _hold_for_extra_combat(state, legal):
         return {"pass": True}
+
+    # Overload a finisher (Cyclonic Rift) when the walls hold back attackers.
+    if not state.looking_ahead:
+        for action in legal:
+            if "overload" in action and _overload_worth_it(state, action["overload"]):
+                return action
 
     # Double strike for the team (Akroma's Will) is held as protection unless
     # casting it wins this round.
@@ -91,6 +112,16 @@ def choose(state: GameState) -> dict:
         if not _mass_reanimate_worth_it(state, idx):
             continue
         rank = tier(state, idx)
+        if rank is None and kind == "cast" and _fuel(state, idx):
+            rank = OTHER
+        if (state.spell_engine and reserve and rank not in (None, "hold")
+                and not _answer_survives(state, action)):
+            continue  # a prowess deck never taps below its answer, colors included
+        if rank not in (None, "hold", RAMP) and _hold_for_attackers(state, idx):
+            continue
+        if rank not in (None, "hold") and kind == "cast" and _completes_thing(state, idx):
+            options.append((_COMPLETES_THING, state.cards[idx].mana_value, name, kind, action))
+            continue
         if (rank not in (None, "hold") and reserve
                 and _cost(state, idx) > available_mana(state) - reserve):
             continue  # keep mana up for the held answer
@@ -110,6 +141,105 @@ def choose(state: GameState) -> dict:
             return min(tier_options, key=lambda o: (-o[1], o[2]))[-1]
         return best[-1]
     return {"pass": True}
+
+
+#: Below this many lands on the battlefield, a cantrip is cast to dig for more.
+_DIG_BELOW_LANDS = 3
+
+
+def _hold_for_attackers(state: GameState, idx: int) -> bool:
+    """In a prowess deck, keep a noncreature spell for a turn when it pumps or
+    frees an attacker: hold it while nothing can attack, unless a spell-triggered
+    token or Treasure maker is out, or the deck is short on lands and it digs."""
+    card = state.cards[idx]
+    if not state.spell_engine or card.is_creature or card.is_commander or card.is_land:
+        return False
+    if any(can_attack(state, p) for p in state.battlefield) or spell_builds_board(state):
+        return False
+    lands = sum(1 for p in state.battlefield if p.is_land)
+    digs = bool(card.effect.draw_once or card.effect.tutor)
+    return not (digs and lands < _DIG_BELOW_LANDS)
+
+
+#: Lands on the battlefield before an MDFC's spell face is worth more than its land.
+_MDFC_SPELL_AT_LANDS = 5
+
+
+def _answer_survives(state: GameState, action: dict) -> bool:
+    """After this action, could a held answer to a win attempt still be cast,
+    from untapped mana (colors counted) or its alternate cost?"""
+    after = apply(state, action)
+    after.looking_ahead = True
+    rule = after.goal.opponent_win
+    kinds = ({"removal", "sweeper"} if "removal" in rule.answers else set()) | (
+        {"counterspell"} if "counterspell" in rule.answers else set())
+    units = _units(after)
+    return any(alt_cost_payable(after, i)
+               or plan_payment(units, *parse_cost(after.cards[i].mana_cost)) is not None
+               for i in after.hand if after.cards[i].effect.held & kinds)
+
+
+#: Ground attackers the walls must be holding back before an overload is worth it.
+_OVERLOAD_MIN_ATTACKERS = 2
+
+
+def _overload_worth_it(state: GameState, name: str) -> bool:
+    """Bounce the blockers when the table is walled, at least two ground
+    attackers are ready, and an answer to a near win attempt stays in hand."""
+    from .engine import _walled
+    if not _walled(state):
+        return False
+    ready = [p for p in state.battlefield if can_attack(state, p)
+             and not (p.flying or (p.card is not None and state.cards[p.card].effect.flying))]
+    if len(ready) < _OVERLOAD_MIN_ATTACKERS:
+        return False
+    rule = state.goal.opponent_win
+    if rule is not None and state.turn >= rule.from_turn - 1:
+        kinds = ({"removal", "sweeper"} if "removal" in rule.answers else set()) | (
+            {"counterspell"} if "counterspell" in rule.answers else set())
+        idx = find_card(state, name, state.hand)
+        if not any(i != idx and state.cards[i].effect.held & kinds for i in state.hand):
+            return False
+    return True
+
+
+def _fuel(state: GameState, idx: int) -> bool:
+    """In a prowess deck, a card the pilot otherwise never casts is cast on its
+    own turn for the trigger when a creature can attack: held removal (Bolt a
+    blocker, as a player would), keeping the last answer to a near win attempt;
+    and an MDFC's spell face once this turn's land is down and lands are plenty."""
+    card = state.cards[idx]
+    if not state.spell_engine or card.is_creature or card.is_commander:
+        return False
+    if not any(can_attack(state, p) for p in state.battlefield):
+        return False
+    held = card.effect.held
+    if card.is_mdfc_land and not held:
+        lands = sum(1 for p in state.battlefield if p.is_land)
+        return state.lands_played >= 1 and lands >= _MDFC_SPELL_AT_LANDS
+    removal_only = held <= {"removal"} or (held <= {"removal", "sweeper"} and card.effect.spares_you)
+    if not held or not removal_only:
+        return False
+    rule = state.goal.opponent_win
+    if rule is not None and "removal" in rule.answers and state.turn >= rule.from_turn - 1:
+        kinds = {"removal", "sweeper"} | ({"counterspell"} if "counterspell" in rule.answers else set())
+        if not any(i != idx and state.cards[i].effect.held & kinds for i in state.hand):
+            return False
+    return True
+
+
+def _completes_thing(state: GameState, idx: int) -> bool:
+    """Would this permanent, on the battlefield, bring the thing online now?"""
+    card = state.cards[idx]
+    if not card.is_permanent or card.is_commander or evaluate(state, state.goal.thing):
+        return False
+    probe = Permanent(card=idx, name=card.name, power=card.effect.power,
+                      is_creature=card.is_creature, entered=state.turn_index)
+    state.battlefield.append(probe)
+    try:
+        return evaluate(state, state.goal.thing)
+    finally:
+        state.battlefield.remove(probe)
 
 
 def _cost(state: GameState, idx: int) -> int:
@@ -152,7 +282,9 @@ def tier(state: GameState, idx: int):
         return "hold"
     if card.is_commander:
         return _COMMANDER_ON_CURVE if state.turn >= state.goal.commander_turn else COMMANDER
-    named = spec is not None or card.name in _plan_names(state)
+    # An overload-only rule adds a finisher mode; it doesn't make the card an engine piece.
+    named = (spec is not None and not (spec.overload and adds_modes_only(spec))
+             ) or card.name in _plan_names(state)
     if not named and card.effect.held and not card.is_permanent:
         return None
     if spec is not None and spec.extra_combat and not card.is_permanent:
@@ -442,6 +574,22 @@ def _spend_after(state: GameState, land: dict) -> int:
         apply(after, action, in_place=True)
 
 
+def _draw_out_missing(state: GameState) -> list[str]:
+    """The library's draw-out win cards (empty-library winners first, then
+    Thassa's Oracle) when none is in hand or on the battlefield; else []."""
+    def winner(card):
+        spec = state.goal.engine_for(card.name)
+        return spec is not None and spec.empty_draw_wins
+
+    held = [state.cards[i] for i in state.hand] + [
+        state.cards[p.card] for p in state.battlefield if p.card is not None]
+    if any(winner(c) or c.effect.thoracle for c in held):
+        return []
+    names = {state.cards[i].name: (0 if winner(state.cards[i]) else 1) for i in state.library
+             if winner(state.cards[i]) or state.cards[i].effect.thoracle}
+    return sorted(names, key=lambda n: (names[n], n))
+
+
 def _tutor_choice(state: GameState, legal: list[dict]) -> dict:
     """The first missing piece of the thing, then of the win; otherwise the
     highest-priority, most expensive card available."""
@@ -449,6 +597,7 @@ def _tutor_choice(state: GameState, legal: list[dict]) -> dict:
     present = {p.name for p in state.battlefield} | {state.cards[i].name for i in state.hand}
     wanted = (_answer_needed(state, offered) + _evasion_needed(state, offered)
               + _combo_halves(state) + _closest_combo(state, offered)
+              + _draw_out_missing(state)
               + _multipliers(state, offered)
               + list(_plan_names(state))
               + [name for name, _ in state.goal.engine])

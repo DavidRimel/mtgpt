@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from ..goal import ENGINE_TAGS, Condition
+from ..goal import ENGINE_TAGS, Condition, life_threshold
 from ..models import ResolvedDeck
 from .engine import DEFAULT_TURN_CAP, GameState, Setup, apply, new_game, prepare
 from .policy import choose
@@ -214,7 +214,31 @@ def _win_block(states):
         "win_turn": _distribution(wins),
         "by_condition": {k: _ratio(v, games) for k, v in sorted(by.items())},
         "win_by_round": _cumulative(wins, games, max((s.turn_cap for s in states), default=0)),
+        "progress_by_round": _progress(states),
     }
+
+
+def _progress(states) -> list[float] | None:
+    """Per round, the mean share of the win's life threshold the opponents
+    have lost by its end (capped at 1; a game already won counts 1). None
+    when the win is not reached by life loss."""
+    if not states:
+        return None
+    threshold = life_threshold(states[0].goal.win)
+    if not threshold:
+        return None
+    cap = max(s.turn_cap for s in states)
+    out = []
+    for turn in range(1, cap + 1):
+        shares = []
+        for s in states:
+            if s.checkpoints["win"] is not None and s.checkpoints["win"] <= turn:
+                shares.append(1.0)
+                continue
+            rows = [r["life_lost"] for r in s.per_turn if r["turn"] <= turn]
+            shares.append(min(1.0, (rows[-1] if rows else 0.0) / threshold))
+        out.append(round(sum(shares) / len(shares), 4))
+    return out
 
 
 def _cumulative(turns: list[int], games: int, cap: int) -> list:
