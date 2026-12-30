@@ -460,6 +460,11 @@
       "note": "Treasure per land",
       "reviewed": "2026-10-16"
     },
+    "Brazen Borrower // Petty Theft": {
+      "status": "parsed",
+      "note": "3/1 flash flyer; Petty Theft bounce (removal) unmodeled",
+      "reviewed": "2026-12-29"
+    },
     "Breach the Multiverse": {
       "status": "override",
       "note": "mill 10 then return yours + ~1 opponent creature as 2",
@@ -1131,6 +1136,11 @@
       "note": "cantrip; haste mode ignored",
       "reviewed": "2026-12-29"
     },
+    "Expressive Iteration": {
+      "status": "parsed",
+      "note": "look at 3, take 1 modeled; the exiled play-this-turn card ignored",
+      "reviewed": "2026-12-29"
+    },
     "Expropriate": {
       "status": "parsed",
       "note": "1 extra turn (optimistic: assumes one 'time' vote); 'money' votes have no goldfish effect",
@@ -1156,6 +1166,11 @@
       "status": "parsed",
       "note": "one mana per color among your permanents; its +1/+1 per color is not modeled",
       "reviewed": "2026-10-01"
+    },
+    "Faerie Mastermind": {
+      "status": "parsed",
+      "note": "2/1 flash flyer; its draw needs opponents' second draw (rare in a goldfish)",
+      "reviewed": "2026-12-29"
     },
     "Falkenrath Noble": {
       "status": "override",
