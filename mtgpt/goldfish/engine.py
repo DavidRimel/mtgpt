@@ -1671,6 +1671,17 @@ def _protection_on_board(s: GameState) -> Permanent | None:
     return None
 
 
+def _pact_payable(s: GameState, idx: int) -> bool:
+    """A pact's upkeep cost can be paid from the mana sources on the battlefield;
+    spending one that can't be loses the game (worse than the removal it stops)."""
+    cost = s.cards[idx].effect.pact_cost
+    if not cost:
+        return True
+    sources = [Unit(colors, "land", i) for i, p in enumerate(s.battlefield)
+               for colors in _produces(s, p, ignore_sickness=True)]
+    return plan_payment(sources, *parse_cost(cost)) is not None
+
+
 def _answer_in_hand(s: GameState, kind: str) -> int | None:
     """Protection first, then a counterspell. A wipe needs protection that
     survives it: indestructible or phasing. Pure protection goes before a card
@@ -1689,7 +1700,8 @@ def _answer_in_hand(s: GameState, kind: str) -> int | None:
     threat_near = rule is not None and s.turn >= rule.from_turn - 1
 
     def spendable(idx):
-        return not (threat_near and idx in win_answers and len(win_answers) == 1)
+        return (not (threat_near and idx in win_answers and len(win_answers) == 1)
+                and _pact_payable(s, idx))
 
     protection = [idx for idx in s.hand if "protection" in s.cards[idx].effect.held
                   and (kind == "commander_removal" or s.cards[idx].effect.wipe_proof)

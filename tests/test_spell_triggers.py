@@ -146,3 +146,21 @@ def test_no_mana_is_held_back_for_a_free_answer():
     assert eng.answer_reserve(free) == 0
     costed = game(hand=["Fierce Guardianship"], attempts=True)
     assert eng.answer_reserve(costed) == 3
+
+
+PACT = card("Pact", "Instant", "Counter target spell.\nAt the beginning of your next upkeep, pay "
+            "{3}{U}{U}. If you don't, you lose the game.", mana_cost="{0}", identity="U")
+
+
+def test_a_pact_it_cannot_pay_for_is_not_spent_on_removal():
+    deck = ResolvedDeck(commanders=(CMDR,), cards=((1, PACT), (1, OPT), (97, PRISM)))
+    goal = {"archetype": "custom", "thing": "commander", "win": NEVER}
+
+    def board(lands):
+        s = rigged(source=deck, land="Prism Land", goal=goal, lands_in_play=lands,
+                   hand=["Pact"], commander_out=True)
+        eng._event(s, "commander_removal")
+        return s
+
+    assert board(lands=4).events[-1]["stopped"] is False     # {3}{U}{U} unpayable: Bria dies
+    assert board(lands=5).events[-1]["stopped"] is True      # payable: the pact is spent
