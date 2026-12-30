@@ -190,7 +190,7 @@ def build_parser() -> argparse.ArgumentParser:
     evolve_cmd.add_argument("--project", required=True, help="The project's slug")
     evolve_cmd.add_argument("--root", default=str(projects.DEFAULT_ROOT))
     evolve_cmd.add_argument("--from", dest="from_version", help="Start version (default: best)")
-    for flag in ("population", "generations", "stall", "workers", "seed"):
+    for flag in ("population", "generations", "stall", "workers", "seed", "land-range"):
         evolve_cmd.add_argument(f"--{flag}", type=int)
     evolve_cmd.add_argument("--no-disruption", action="store_true")
 
@@ -586,7 +586,7 @@ def main(argv: list[str] | None = None, client: ScryfallClient | None = None) ->
         elif command == "evolve":
             from .evolve import Settings
             chosen = {k: getattr(args, k) for k in
-                      ("population", "generations", "stall", "workers", "seed")
+                      ("population", "generations", "stall", "workers", "seed", "land_range")
                       if getattr(args, k) is not None}
             settings = Settings(**chosen, disruption=not args.no_disruption)
             _emit(command, api.evolve(Path(args.root), args.project,

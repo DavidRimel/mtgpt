@@ -366,3 +366,41 @@ def test_finalists_carry_the_verdict_details_and_weaknesses():
     assert {"verdict", "fitness_delta", "new_short_colors"} <= set(f["judged"])
     assert isinstance(f["weaknesses"], list)
     assert out["start_fresh_primary"] is not None
+
+
+# --- land range -----------------------------------------------------------------
+
+def test_land_range_lets_mutation_move_the_land_count_within_bounds():
+    g0 = ev.genome_of(START)
+    base = lands(g0)
+    seen = set()
+    for seed in range(300):
+        g = ev.mutate(g0, gene_pool=("Llama", "Ox", "Forest"), locked=frozenset(), cards=CARDS,
+                      rng=random.Random(seed), swaps=3, land_bounds=(base - 2, base + 2))
+        assert size(g) == size(g0)
+        assert base - 2 <= lands(g) <= base + 2
+        seen.add(lands(g))
+    assert len(seen) > 1
+
+
+def test_without_land_bounds_the_land_count_is_fixed():
+    g0 = ev.genome_of(START)
+    for seed in range(100):
+        g = ev.mutate(g0, gene_pool=("Llama", "Ox", "Forest"), locked=frozenset(), cards=CARDS,
+                      rng=random.Random(seed), swaps=3)
+        assert lands(g) == lands(g0)
+
+
+def test_search_with_land_range_keeps_finalists_in_range():
+    out = run_search(land_range=2, generations=3)
+    for f in out["finalists"]:
+        assert 35 <= dict(f["genome"])["Forest"] <= 39
+
+
+def test_cli_passes_land_range(monkeypatch, tmp_path):
+    from mtgpt import cli
+    seen = {}
+    monkeypatch.setattr(cli.api, "evolve", lambda root, slug, **kw: seen.update(kw) or {})
+    assert cli.main(["evolve", "--project", "x", "--root", str(tmp_path), "--land-range", "2",
+                     "--stall", "8"]) == 0
+    assert seen["settings"].land_range == 2 and seen["settings"].stall == 8

@@ -1376,9 +1376,13 @@ def evolve(root, slug: str, *, from_version: str | None = None, settings,
         def shape(genome):  # (deck size, land count): old finalists must match the start's
             return (sum(q for _, q in genome),
                     sum(q for n, q in genome if cards[n].is_land))
-        start_shape = shape(ev.genome_of(start))
+        size0, lands0 = shape(ev.genome_of(start))
+
+        def fits(g):  # old finalists must match the start's size, lands within range
+            size, lands = shape(g)
+            return size == size0 and abs(lands - lands0) <= settings.land_range
         seeds = tuple(g for g in (tuple(map(tuple, f["genome"])) for f in last.get("finalists", ()))
-                      if all(n in cards for n, _ in g) and shape(g) == start_shape)
+                      if all(n in cards for n, _ in g) and fits(g))
     gene_pool = tuple(dict.fromkeys([*new, *sorted(in_deck)]))
     if settings.seed is None:  # a seed no earlier run used, and not scorecard's default 1
         from dataclasses import replace as _replace

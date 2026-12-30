@@ -113,6 +113,9 @@ The default way to tune. One cycle:
    best 4, and breeds the rest by swaps and crossover; the top 3 are then judged against
    the start at 3000 games on fresh seeds. Only a `keep` is saved, as the next version
    (log note `evolve <run-id>: +in −out`); make it best with `project best` after the pilot.
+   `--land-range N` lets swaps trade a land for a spell (or back) while the land count stays
+   within N of the start's (default 0: fixed). `--stall` sets how many generations without
+   a 1.5-point gain end the run (default 5; raise it when gains come in small steps).
    Results: `decks/<slug>/evolve/<run-id>/run.json`. The next run seeds from its finalists.
    Each run picks its own seed (101, 201, … by run count; the fresh confirmation seed is
    that + 1000), so cycles never re-judge on the same games. A manual `scorecard` re-check

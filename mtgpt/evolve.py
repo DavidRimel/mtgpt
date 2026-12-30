@@ -52,21 +52,35 @@ def genome_text(commanders, genome: Genome) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: With land bounds, the share of swaps that trade a land for a spell or back.
+CROSS_SWAP = 0.3
+
+
 def mutate(genome: Genome, *, gene_pool: tuple[str, ...], locked: frozenset[str],
-           cards: dict[str, Card], rng: random.Random, swaps: int) -> Genome:
+           cards: dict[str, Card], rng: random.Random, swaps: int,
+           land_bounds: tuple[int, int] | None = None) -> Genome:
     """`swaps` one-for-one swaps: cut a non-locked card, add a gene-pool card of
-    the same kind (land for land). A swap with nothing to add is skipped."""
+    the same kind (land for land). With `land_bounds` (min, max lands), some swaps
+    trade across kinds while the land count stays in bounds. A swap with nothing
+    to add is skipped."""
     counts = Counter(dict(genome))
+    lands = sum(q for n, q in counts.items() if cards[n].is_land)
     for _ in range(swaps):
         cuttable = sorted(n for n, q in counts.items() if q > 0 and n not in locked)
         rng.shuffle(cuttable)
         for cut in cuttable:
             land = cards[cut].is_land
+            want = land
+            if land_bounds is not None and rng.random() < CROSS_SWAP:
+                after = lands + (-1 if land else 1)
+                if land_bounds[0] <= after <= land_bounds[1]:
+                    want = not land
             adds = [n for n in gene_pool
-                    if n != cut and cards[n].is_land == land and _addable(n, counts, cards)]
+                    if n != cut and cards[n].is_land == want and _addable(n, counts, cards)]
             if adds:
                 counts[cut] -= 1
                 counts[rng.choice(adds)] += 1
+                lands += want - land
                 break
     return _pack(counts)
 
@@ -169,6 +183,8 @@ class Settings:
     turns: int = DEFAULT_TURN_CAP
     disruption: bool = True
     tournament: int = 3
+    #: Mutation may move the land count up to this many from the start's (0: fixed).
+    land_range: int = 0
 
 
 def _new_short_colors(base: dict, mine: dict) -> list[str]:
@@ -243,6 +259,9 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
     roles_obj = load_roles(roles) if roles is not None else None
     workers = st.workers or max(1, (os.cpu_count() or 2) - 2)
     start_g = genome_of(start)
+    start_lands = sum(q for n, q in start_g if cards[n].is_land)
+    land_bounds = ((start_lands - st.land_range, start_lands + st.land_range)
+                   if st.land_range else None)
     cache: dict[tuple[Genome, int], dict] = {}
     gates: dict[Genome, bool] = {}
 
@@ -294,7 +313,7 @@ def search(start: ResolvedDeck, cards: dict[str, Card], goal: dict, *, bracket: 
                 else:
                     cand = mutate(tournament(breeders), gene_pool=gene_pool,
                                   locked=locked, cards=cards, rng=rng,
-                                  swaps=rng.choice([1, 1, 2, 3]))
+                                  swaps=rng.choice([1, 1, 2, 3]), land_bounds=land_bounds)
                 if cand not in population and passes(cand):
                     child = cand
                     break
