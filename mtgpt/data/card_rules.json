@@ -634,7 +634,7 @@
     },
     "Commandeer": {
       "status": "parsed",
-      "note": "held counterspell-like answer (alt cost unmodeled)",
+      "note": "held counterspell (steals the spell); free by exiling two blue cards (modeled)",
       "reviewed": "2026-12-29"
     },
     "Conflux": {
@@ -667,13 +667,13 @@
     },
     "Cori-Steel Cutter": {
       "status": "override",
-      "note": "flurry: one 1/1 Monk a turn (approximates the second-spell trigger); token prowess and equip unmodeled",
+      "note": "flurry: a 1/1 Monk with prowess on your second spell each turn; equip unmodeled",
       "reviewed": "2026-12-29",
       "rule": {
-        "on": "noncreature_cast",
+        "on": "second_spell_cast",
         "tokens": 1,
         "token_type": "Monk",
-        "once_per_turn": true
+        "token_prowess": true
       }
     },
     "Corrupted Conviction": {
@@ -792,7 +792,7 @@
     },
     "Daze": {
       "status": "parsed",
-      "note": "held counterspell (alt cost unmodeled)",
+      "note": "held counterspell; free by returning an Island (alt cost modeled)",
       "reviewed": "2026-12-29"
     },
     "Deadly Dispute": {
@@ -1841,12 +1841,11 @@
     },
     "Jori En, Ruin Diver": {
       "status": "override",
-      "note": "a card a turn off spells (fires on the first spell, not the second: approximation)",
+      "note": "draw a card on your second spell each turn",
       "reviewed": "2026-12-29",
       "rule": {
-        "on": "spell_cast",
-        "draw": 1,
-        "once_per_turn": true
+        "on": "second_spell_cast",
+        "draw": 1
       }
     },
     "Junji, the Midnight Sky": {
@@ -2749,12 +2748,13 @@
     },
     "Ral, Crackling Wit": {
       "status": "override",
-      "note": "planeswalker +1 each turn: 1/1 Otter with prowess (token prowess unmodeled); loyalty growth ignored",
+      "note": "planeswalker +1 each turn: 1/1 Otter with prowess; loyalty growth ignored",
       "reviewed": "2026-12-29",
       "rule": {
         "on": "upkeep",
         "tokens": 1,
-        "token_type": "Otter"
+        "token_type": "Otter",
+        "token_prowess": true
       }
     },
     "Ral, Monsoon Mage // Ral, Leyline Prodigy": {
@@ -3259,9 +3259,12 @@
       "reviewed": "2026-10-01"
     },
     "Sprite Dragon": {
-      "status": "parsed",
-      "note": "1/1 flying haste body; its permanent +1/+1 counters per spell are unmodeled (undervalued)",
-      "reviewed": "2026-12-29"
+      "status": "override",
+      "note": "1/1 flying haste; a permanent +1/+1 counter per noncreature spell",
+      "reviewed": "2026-12-29",
+      "rule": {
+        "grow_on_cast": 1
+      }
     },
     "Staff of Compleation": {
       "status": "parsed",

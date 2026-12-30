@@ -114,6 +114,8 @@ class Permanent:
     nonlegendary: bool = False
     #: Power gained until end of turn (prowess, Soulblade Djinn).
     temp_power: float = 0.0
+    #: A token with prowess (Cori-Steel Cutter's Monks); a card's own comes from its keywords.
+    prowess: bool = False
 
 
 @dataclass(frozen=True)
@@ -183,6 +185,8 @@ class GameState:
     #: The deck rewards casting spells while creatures attack (prowess, Bria,
     #: Soulblade Djinn): the pilot holds cheap spells until something can attack.
     spell_engine: bool = False
+    #: Spells cast this turn, for "your second spell each turn" (Jori En).
+    spells_this_turn: int = 0
     #: Each creature that connects this turn makes a Treasure (Great Train Heist).
     combat_treasures: bool = False
     #: Set while a tutor waits for its choice: the tutor's restriction.
@@ -564,6 +568,8 @@ def answer_reserve(state: GameState) -> int:
     costs = []
     for i in state.hand:
         if state.cards[i].effect.held & kinds:
+            if alt_cost_payable(state, i):
+                return 0
             generic, pips = parse_cost(state.cards[i].mana_cost)
             costs.append(generic + len(pips))
     return min(costs, default=0)
@@ -1146,7 +1152,10 @@ def _kill(s: GameState, perms: list[Permanent], *, sacrificed: bool = False) -> 
 
 
 def _fire_cast(s: GameState, card: CardInfo) -> None:
+    s.spells_this_turn += 1
     _fire(s, "spell_cast", cast=card)
+    if s.spells_this_turn == 2:
+        _fire(s, "second_spell_cast", cast=card)
     if "Instant" in card.type_line or "Sorcery" in card.type_line:
         _fire(s, "instant_sorcery_cast", cast=card)
     if not card.is_creature:
@@ -1162,9 +1171,12 @@ def _spell_pumps(s: GameState) -> None:
     for perm in s.battlefield:
         if not perm.is_creature:
             continue
-        own = _face(perm) is not None and s.cards[_face(perm)].effect.prowess
+        own = perm.prowess or (_face(perm) is not None and s.cards[_face(perm)].effect.prowess)
         granted = sum(1 for src, spec in specs if spec.team_prowess and src is not perm)
         perm.temp_power += own + granted + pump
+    for perm, spec in specs:
+        if spec.grow_on_cast and perm.is_creature:
+            perm.power += spec.grow_on_cast
 
 
 def _blue_pips(card: CardInfo) -> int:
@@ -1230,7 +1242,7 @@ def _resolve_trigger(s: GameState, perm: Permanent, spec, *, subject: Permanent 
     for _ in range(count):
         token = Permanent(card=None, name="Token", power=spec.token_power,
                           is_creature=True, entered=s.turn_index, token_type=spec.token_type,
-                          flying=spec.token_flying)
+                          flying=spec.token_flying, prowess=spec.token_prowess)
         s.battlefield.append(token)
         _fire(s, "creature_etb", exclude=token, subject=token)
         _fire(s, "token_created")
@@ -1310,6 +1322,7 @@ def _begin_turn(s: GameState, *, extra: bool = False) -> None:
     s.pool = []
     s.double_strike = False
     s.unblockable_grants = 0
+    s.spells_this_turn = 0
     for perm in s.battlefield:
         perm.temp_power = 0.0
     s.combat_treasures = False
@@ -1507,9 +1520,10 @@ def _opponent_win_attempt(s: GameState) -> None:
             # Cast on the opponents' turn, from what you left untapped.
             units = _units(s)
             plan = plan_payment(units, *parse_cost(s.cards[idx].mana_cost))
-            if plan is None:
+            if plan is not None:
+                _spend(s, plan, units)
+            elif not _pay_alt_cost(s, idx):
                 continue
-            _spend(s, plan, units)
             _spend_answer(s, idx, due_now=True)
             s.win_attempts.append({"turn": s.turn, "stopped": True, "by": s.cards[idx].name})
             s.log.append(f"T{s.turn}: opponent's win attempt stopped by {s.cards[idx].name}")
@@ -1523,6 +1537,43 @@ def _opponent_win_attempt(s: GameState) -> None:
             return
     s.win_attempts.append({"turn": s.turn, "stopped": False, "by": None})
     _lose(s, "opponent_win")
+
+
+def alt_cost_payable(s: GameState, idx: int) -> bool:
+    """Could this held answer be cast for its alternate cost right now?"""
+    kind = s.cards[idx].effect.alt_cost_kind
+    if kind == "commander":
+        return bool(_commanders_on_board(s))
+    if kind.startswith("pitch:"):
+        return sum(1 for i in s.hand if i != idx and "U" in s.cards[i].colors) >= int(kind[6:])
+    if kind == "island":
+        return any(p.is_land and p.card is not None and "Island" in s.cards[p.card].type_line
+                   for p in s.battlefield)
+    return False
+
+
+def _pay_alt_cost(s: GameState, idx: int) -> bool:
+    """Cast a held answer for its alternate cost, if it has one it can pay now."""
+    if not alt_cost_payable(s, idx):
+        return False
+    kind = s.cards[idx].effect.alt_cost_kind
+    if kind == "commander":
+        return True
+    if kind.startswith("pitch:"):
+        n = int(kind.split(":")[1])
+        blue = [i for i in s.hand if i != idx and "U" in s.cards[i].colors]
+        # Pitch the cheapest blue cards: the ones worth least to keep.
+        for i in sorted(blue, key=lambda i: s.cards[i].mana_value)[:n]:
+            s.hand.remove(i)
+
+        return True
+    if kind == "island":
+        island = next(p for p in s.battlefield if p.is_land and p.card is not None
+                      and "Island" in s.cards[p.card].type_line)
+        s.battlefield.remove(island)
+        s.hand.append(island.card)
+        return True
+    return False
 
 
 def _spend_answer(s: GameState, idx: int, *, due_now: bool) -> None:
@@ -2684,6 +2735,7 @@ def to_dict(s: GameState) -> dict:
         "double_strike": s.double_strike,
         "combat_treasures": s.combat_treasures,
         "unblockable_grants": s.unblockable_grants,
+        "spells_this_turn": s.spells_this_turn,
         "spell_engine": s.spell_engine,
         "pending_tutor": s.pending_tutor,
         "pending_put_back": s.pending_put_back,
@@ -2790,6 +2842,7 @@ def _from_dict(data: dict) -> GameState:
     plain["double_strike"] = data.get("double_strike", False)
     plain["combat_treasures"] = data.get("combat_treasures", False)
     plain["unblockable_grants"] = data.get("unblockable_grants", 0)
+    plain["spells_this_turn"] = data.get("spells_this_turn", 0)
     plain["spell_engine"] = data.get("spell_engine", False)
     plain["commander_casts"] = data.get("commander_casts", 0)
     plain["graveyard_cast_used"] = data.get("graveyard_cast_used", False)

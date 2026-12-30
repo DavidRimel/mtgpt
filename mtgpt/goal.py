@@ -25,7 +25,7 @@ TRIGGER_EVENTS = (
     "creature_dies", "creature_etb", "spell_cast", "instant_sorcery_cast", "upkeep", "attack",
     "treasure_sacrificed", "artifact_etb", "token_created", "tokens_created",
     "self_etb", "self_dies", "creature_sacrificed", "noncreature_cast",
-    "combat_damage", "combat_connect", "opponent_draw",
+    "combat_damage", "combat_connect", "opponent_draw", "second_spell_cast",
 )
 ENGINE_TAGS = ("sac_outlet", "drain", "payoff", "finisher")
 COUNT_TAGS = ENGINE_TAGS + ("creature", "equipment_aura") + tuple(f.value for f in Function)
@@ -59,7 +59,7 @@ FITNESS_KEYS = ("wins", "progress", "keeps", "on_curve", "covered", "answered_re
                 "recovery", "opponent_loss")
 #: What can stop an opponent's win attempt.
 ANSWER_KINDS = ("removal", "counterspell", "stax")
-_INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage",
+_INT_SPEC_FIELDS = ("drain", "draw", "treasure", "tokens", "anthem", "mana", "damage", "grow_on_cast",
                     "animate_treasures", "treasure_anthem", "treasure_extra", "treasure_mana",
                     "sac_damage", "draw_once", "treasure_once", "mana_once",
                     "equip", "blitz_min_mv", "reanimate", "sac_cost", "lands", "regrow",
@@ -79,7 +79,7 @@ _BOOL_SPEC_FIELDS = ("sac_outlet", "payoff", "finisher", "stax", "removal_engine
                      "rebound", "paradigm", "same_name_anthem", "clear_blockers", "bloodbend",
                      "exile_self", "wheel", "self_combat", "attack_treasure_damage",
                      "extra_combat_hit", "extra_combat_sac", "empty_draw_wins",
-                     "team_prowess", "unblockable_on_cast")
+                     "team_prowess", "unblockable_on_cast", "token_prowess")
 #: Fields naming a creature type, e.g. "Merfolk".
 _TYPE_SPEC_FIELDS = ("token_type", "power_per_type", "anthem_type", "cast_type", "subject_type",
                      "trigger_double",
@@ -268,6 +268,10 @@ class EngineSpec:
     #: Each noncreature spell gives your creatures +N/+N until end of turn
     #: (Soulblade Djinn).
     team_pump_on_cast: int = 0
+    #: A permanent +N/+N counter on this creature per noncreature spell (Sprite Dragon).
+    grow_on_cast: int = 0
+    #: The tokens this trigger makes have prowess (Cori-Steel Cutter's Monks).
+    token_prowess: bool = False
     #: Combat keywords this permanent grants, naming who gets them: "creature"
     #: (all your creatures), "artifact" (artifact creatures, animated Treasures
     #: included) or a creature type ("Assassin"). Skorpekh Lord: menace for

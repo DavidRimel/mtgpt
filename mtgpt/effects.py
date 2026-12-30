@@ -174,6 +174,10 @@ class SimEffect:
     double_striker: bool = False
     #: +1/+1 until end of turn per noncreature spell you cast (Monastery Swiftspear).
     prowess: bool = False
+    #: A held answer's alternate cost, used when there is no mana: "commander"
+    #: (free while you control one), "pitch:N" (exile N other blue cards from
+    #: hand), "island" (return an Island you control). "" for none.
+    alt_cost_kind: str = ""
     #: Creatures you control gain double strike this turn (Akroma's Will).
     double_strike: bool = False
     #: Taps for one mana of each color among your permanents (Bloom Tender).
@@ -387,10 +391,27 @@ def effect_of(card: Card, identity: frozenset[str] = _ANY) -> SimEffect:
         first_strike=is_creature and "First strike" in card.keywords,
         double_striker=is_creature and "Double strike" in card.keywords,
         prowess=is_creature and "Prowess" in card.keywords,
+        alt_cost_kind=_alt_cost_kind(text),
         double_strike=is_spell and bool(_TEAM_DOUBLE_STRIKE.search(text)),
         **extra,
     )
 
+
+
+_ALT_COMMANDER = re.compile(r"if you control a commander, you may cast this spell without paying", re.I)
+_ALT_PITCH = re.compile(r"exile (a|one|two|three) blue cards? from your hand rather than pay", re.I)
+_ALT_ISLAND = re.compile(r"return an island you control to its owner's hand rather than pay", re.I)
+_PITCH_COUNT = {"a": 1, "one": 1, "two": 2, "three": 3}
+
+
+def _alt_cost_kind(text: str) -> str:
+    if _ALT_COMMANDER.search(text):
+        return "commander"
+    if m := _ALT_PITCH.search(text):
+        return f"pitch:{_PITCH_COUNT[m.group(1).lower()]}"
+    if _ALT_ISLAND.search(text):
+        return "island"
+    return ""
 
 
 #: Keywords that get a creature past blockers like flying does (landwalk too).

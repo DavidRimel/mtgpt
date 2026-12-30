@@ -17,8 +17,8 @@ cards, which is what makes a before/after comparison mean something.
 from __future__ import annotations
 
 from ..goal import condition_names
-from .engine import (GameState, Permanent, _alt_costs, answer_reserve, evaluate, army_gets_through, apply, available_mana, devotion_to_blue, find_card,
-                     legal_actions, production, removal_engines, win_label)
+from .engine import (GameState, Permanent, _alt_costs, answer_reserve, evaluate, army_gets_through, apply, available_mana, can_attack, devotion_to_blue, find_card,
+                     legal_actions, production, removal_engines, spell_builds_board, win_label)
 from .mana import parse_cost
 
 RAMP, COMMANDER, ENGINE, VALUE, OTHER = range(5)
@@ -106,6 +106,8 @@ def choose(state: GameState) -> dict:
         if not _mass_reanimate_worth_it(state, idx):
             continue
         rank = tier(state, idx)
+        if rank not in (None, "hold", RAMP) and _hold_for_attackers(state, idx):
+            continue
         if rank not in (None, "hold") and kind == "cast" and _completes_thing(state, idx):
             options.append((_COMPLETES_THING, state.cards[idx].mana_value, name, kind, action))
             continue
@@ -128,6 +130,24 @@ def choose(state: GameState) -> dict:
             return min(tier_options, key=lambda o: (-o[1], o[2]))[-1]
         return best[-1]
     return {"pass": True}
+
+
+#: Below this many lands on the battlefield, a cantrip is cast to dig for more.
+_DIG_BELOW_LANDS = 3
+
+
+def _hold_for_attackers(state: GameState, idx: int) -> bool:
+    """In a prowess deck, keep a noncreature spell for a turn when it pumps or
+    frees an attacker: hold it while nothing can attack, unless a spell-triggered
+    token or Treasure maker is out, or the deck is short on lands and it digs."""
+    card = state.cards[idx]
+    if not state.spell_engine or card.is_creature or card.is_commander or card.is_land:
+        return False
+    if any(can_attack(state, p) for p in state.battlefield) or spell_builds_board(state):
+        return False
+    lands = sum(1 for p in state.battlefield if p.is_land)
+    digs = bool(card.effect.draw_once or card.effect.tutor)
+    return not (digs and lands < _DIG_BELOW_LANDS)
 
 
 def _completes_thing(state: GameState, idx: int) -> bool:

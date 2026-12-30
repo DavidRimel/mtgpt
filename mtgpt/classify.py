@@ -95,7 +95,10 @@ _MASS_LAND_DENIAL = re.compile(
 #: Real counterspells rarely read "counter target spell": Swan Song says
 #: "Counter target enchantment, instant, or sorcery spell", Dovin's Veto says
 #: "noncreature spell". A window between "target" and "spell" catches them.
-_COUNTERSPELL = re.compile(r"counter target\b.{0,60}?\b(?:spell|ability)\b", re.IGNORECASE)
+#: Commandeer "gains control of target noncreature spell": it stops a spell the
+#: way a counterspell does.
+_COUNTERSPELL = re.compile(r"(?:counter|gain control of) target\b.{0,60}?\b(?:spell|ability)\b",
+                           re.IGNORECASE)
 #: Protection means protection GRANTED, not protection possessed.
 #:
 #: Scryfall's `keywords` is populated for self-granted keywords, and the oracle
